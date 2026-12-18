@@ -2,13 +2,13 @@
 % Please edit documentation in R/model_mvrsn.R
 \name{mvrsn_covariances}
 \alias{mvrsn_covariances}
-\title{Row and column covariance summaries of the MVRSN distribution}
+\title{Row and column second moments of the MVRSN distribution}
 \usage{
 mvrsn_covariances(M, A, Sigma, Psi)
 }
 \arguments{
-\item{M}{Location matrix. It is accepted for API symmetry and dimension
-validation, but it does not enter the covariance formula.}
+\item{M}{Numeric \code{p} by \code{q} location matrix, accepted for dimension
+validation; it does not enter the covariance formula.}
 
 \item{A}{Skewness matrix of dimension \eqn{p \times q}.}
 
@@ -20,15 +20,13 @@ validation, but it does not enter the covariance formula.}
 }
 \value{
 A list with \code{row} (\code{p} by \code{p}) and \code{column} (\code{q} by \code{q}) covariance
-summaries.
+summaries: expectations of centered \code{X \%*\% t(X)} and \code{t(X) \%*\% X},
+respectively. Neither summary is divided by a matrix dimension.
 }
 \description{
-Computes the theoretical row and column covariance summaries of the
-matrix-variate row skew-normal distribution. The summaries combine the
-separable matrix-normal covariance contribution with the row-specific
-half-normal skewing contribution induced by \code{A}. They correspond to row-wise
-and column-wise second moments of the matrix-valued observation, not to the
-full vectorized Kronecker covariance matrix.
+Compute centered row and column second moments, including the Gaussian
+noise and half-normal row effects. These are unnormalized matrix summaries,
+not the covariance of the vectorized observation.
 }
 \examples{
 M <- matrix(0, 3, 4)
@@ -41,7 +39,6 @@ mvrsn_covariances(
 \seealso{
 Other MVCens MVRSN functions:
 \code{\link[=dmvrsn]{dmvrsn()}},
-\code{\link[=loglik_mvrsn]{loglik_mvrsn()}},
 \code{\link[=mvrsn_article_parameters]{mvrsn_article_parameters()}},
 \code{\link[=mvrsn_mean]{mvrsn_mean()}}
 }

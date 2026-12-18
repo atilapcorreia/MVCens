@@ -2,7 +2,7 @@
 % Please edit documentation in R/api_random.R
 \name{mv_random}
 \alias{mv_random}
-\title{Generate observations from a registered matrix-variate model}
+\title{Generate matrix-valued observations}
 \usage{
 mv_random(
   model,
@@ -21,203 +21,88 @@ mv_random(
 )
 }
 \arguments{
-\item{model}{One registered model name. Matching is case-insensitive.}
+\item{model}{One of \code{MVN}, \code{MVNC}, \code{MVSN}, \code{MVSNC}, \code{MVST}, \code{MVRSN},
+\code{MVHSN}, \code{MVREN}, \code{MVNIG}, or \code{MVVG}; case-insensitive.}
 
-\item{n}{Positive integer giving the number of matrix observations.}
+\item{n}{Positive integer number of observations.}
 
-\item{M}{Numeric \code{p} by \code{q} location matrix.}
+\item{M}{Finite numeric \code{p} by \code{q} location matrix. For asymmetric models,
+the location need not equal the distribution mean.}
 
-\item{A}{Optional \code{p} by \code{q} skewness or latent-effect matrix. It is
-required by \code{MVSN}, \code{MVSNC}, \code{MVST}, \code{MVRSN}, \code{MVREN}, \code{MVNIG}, and
-\code{MVVG}; it is ignored by \code{MVN} and \code{MVNC}.}
+\item{A}{Finite numeric \code{p} by \code{q} latent-effect matrix, required except
+for \code{MVN} and \code{MVNC}, which ignore it. Default \code{NULL}.}
 
-\item{Sigma}{Positive-definite \code{p} by \code{p} row covariance or scale matrix.}
+\item{Sigma, Psi}{Symmetric positive-definite matrices of dimensions
+\code{p} by \code{p} and \code{q} by \code{q}. These describe the Gaussian covariance
+components or mixture scales, not generally the marginal covariance.}
 
-\item{Psi}{Positive-definite \code{q} by \code{q} column covariance or scale matrix.}
+\item{cens}{Proportion in \verb{[0, 1]}, required for \code{MVNC} and \code{MVSNC}.
+For \code{MVNIG}, \code{NULL} means zero. Ignored by other models. Selection is
+based on a pooled empirical quantile, so ties can affect the realized
+proportion. A wholly missing sample (\code{cens = 1}, \code{Ind = 2}) is rejected.}
 
-\item{cens}{Censoring proportion in \verb{[0, 1]}. Required for \code{MVNC} and
-\code{MVSNC}; for \code{MVNIG}, \code{NULL} is interpreted as \code{0}.}
+\item{Ind}{Mechanism for censored generation: \code{1} (default) for intervals,
+\code{2} for missing entries, or \code{3} for both. Used only by \code{MVNC}, \code{MVSNC},
+and \code{MVNIG}.}
 
-\item{Ind}{Integer censoring/missingness mechanism used by \code{MVNC}, \code{MVSNC},
-and \code{MVNIG}: \code{1} for interval censoring, \code{2} for missing values, and \code{3}
-for a mixture of interval censoring and missingness.}
+\item{nu}{Positive degrees of freedom, required for \code{MVST}; ignored otherwise.
+The fitting interface requires \code{nu > 2} even though generation allows
+any positive value.}
 
-\item{nu}{Degrees of freedom for \code{MVST}. This argument is required when
-generating from \code{MVST}.}
+\item{lambda}{Optional positive rate vector of length \code{p} for \code{MVREN}.
+Only unit entries are accepted by this interface; \code{NULL} uses ones.}
 
-\item{lambda}{Optional row-specific exponential rate vector for \code{MVREN}.
-Under the package identification convention, all supplied entries must be
-equal to one. \code{NULL} uses a vector of ones.}
+\item{gamma_tilde}{Positive inverse-Gaussian parameter for \code{MVNIG};
+default \code{2}.}
 
-\item{gamma_tilde}{Positive inverse-Gaussian parameter used by \code{MVNIG}.}
+\item{rate}{Positive Gamma rate for \code{MVVG}; default \code{1}.}
 
-\item{rate}{Positive Gamma rate parameter used by \code{MVVG}.}
-
-\item{return_latent}{Logical. For \code{MVRSN} and \code{MVREN}, if \code{TRUE}, return
-both the generated array \code{X} and the latent variables \code{W}; otherwise return
-only the generated array.}
+\item{return_latent}{Logical, default \code{FALSE}. Return latent variables
+for \code{MVRSN}, \code{MVHSN}, and \code{MVREN}; ignored by other models.}
 }
 \value{
-The return type depends on the model and generation options:
-\itemize{
-\item \code{MVN}, \code{MVSN}, \code{MVST}, and \code{MVVG} return a numeric array with
-dimensions \code{p} by \code{q} by \code{n}.
-\item \code{MVRSN} and \code{MVREN} also return that array by default; with
-\code{return_latent = TRUE}, they return a list with components \code{X} (the
-generated array) and \code{W} (the latent variables).
-\item \code{MVNC} and \code{MVSNC} return a list with \code{X.cens}, \code{cc}, and \code{LS}.
-\item \code{MVNIG} returns a list with \code{X.cens}, \code{cc}, \code{LS}, and \code{X.or}.
+Usually a numeric \code{p} by \code{q} by \code{n} array. Exceptions:
+\describe{
+\item{Censored generation}{\code{MVNC} and \code{MVSNC} return \code{X.cens}, \code{cc},
+and \code{LS}, all arrays of that shape. \code{MVNIG} always returns this list
+and also \code{X.or}, the original complete sample, even when \code{cens = 0}.
+Their encoding is described in \code{\link[=mv_fit]{mv_fit()}}.}
+\item{Latent output}{With \code{return_latent = TRUE}, \code{MVRSN} and \code{MVREN}
+return a list containing \code{X} and \code{W}, where \code{W} is \code{n} by \code{p}.
+\code{MVHSN} returns \code{X}, \code{W}, and \code{V} as \code{p} by \code{q} by \code{n} arrays,
+plus generating parameters and metadata.}
 }
-In particular, an ordinary \code{MVN} call returns the array itself, so it should
-be used as \code{x}, not \code{x$X}.
 }
 \description{
-Validates the common matrix-variate generation contract and dispatches to
-the generator registered for \code{model}. The supported models follow the
-stochastic constructions used in the accompanying articles: matrix-normal
-row/column covariance for \code{MVN}, censoring and missingness for \code{MVNC},
-half-normal skewing for \code{MVSN} and \code{MVSNC}, a Gamma scale mixture for
-\code{MVST}, row-specific half-normal effects for \code{MVRSN}, and row-specific
-exponential effects for \code{MVREN}. All generated observations use the same
-\code{p} by \code{q} shape as \code{M}; \code{Sigma} is the \code{p} by \code{p} row covariance or scale
-component and \code{Psi} is the \code{q} by \code{q} column component. The model name is
-case-insensitive.
+Simulate independent matrix observations for a registered model. Use
+\code{\link[=mv_fit]{mv_fit()}} for estimation and \code{\link[=mv_monte_carlo]{mv_monte_carlo()}} for repeated simulation
+and fitting. Model availability and array conventions are listed in
+\link{MVCens-package}.
 }
 \details{
-The following models are available: \code{MVN}, \code{MVNC}, \code{MVSN}, \code{MVSNC}, \code{MVST},
-\code{MVRSN}, \code{MVREN}, \code{MVNIG}, and \code{MVVG}. \code{MVNC}, \code{MVSNC}, and \code{MVNIG} can
-return censored-data structures; \code{MVVG} uses \code{rate}; \code{MVST} uses \code{nu}; and
-the high-level \code{MVREN} interface uses the identified convention
-\code{lambda_i = 1}.
-
-Random-number generation is delegated to the model specification;
-this function does not fit parameters or alter the supplied scientific
-model. Set the R random seed before calling it when reproducibility is
-required. The returned object should be treated as generated data, not as
-evidence that a model has been fitted or validated for a real data set.
+Call \code{set.seed()} before generation for reproducible samples.
+\code{MVNIG} and \code{MVVG} support generation only. Censoring options do not
+add censoring support to a complete-data model.
 }
 \examples{
-## Common parameter matrices used throughout the examples
 set.seed(123)
-p <- 2
-q <- 2
-M <- matrix(0, p, q)
-A <- matrix(c(0.4, 0.2, 0.1, 0.3), p, q)
-Sigma <- matrix(c(1.0, 0.2, 0.2, 1.0), p, p)
-Psi <- matrix(c(1.0, 0.1, 0.1, 1.0), q, q)
+M <- matrix(0, 2, 2)
+A <- matrix(.2, 2, 2)
+x <- mv_random("MVN", 8, M, Sigma = diag(2), Psi = diag(2))
+dim(x)
 
-## 1. MVN: complete matrix-normal data
-x_mvn <- mv_random(
-  model = "MVN", n = 5, M = M,
-  Sigma = Sigma, Psi = Psi
-)
-dim(x_mvn)
-# MVN returns the array itself, not a list: use x_mvn, not x_mvn$X.
+# The same arguments select another complete-data model.
+h <- mv_random("MVHSN", 8, M, A, diag(2), diag(2), return_latent = TRUE)
+names(h)
 
-## 2. MVNC: matrix-normal data with the three supported mechanisms
-x_mvnc_interval <- mv_random(
-  model = "MVNC", n = 5, M = M,
-  Sigma = Sigma, Psi = Psi, cens = 0.20, Ind = 1
-)
-x_mvnc_missing <- mv_random(
-  model = "MVNC", n = 5, M = M,
-  Sigma = Sigma, Psi = Psi, cens = 0.20, Ind = 2
-)
-x_mvnc_mixed <- mv_random(
-  model = "MVNC", n = 5, M = M,
-  Sigma = Sigma, Psi = Psi, cens = 0.20, Ind = 3
-)
-names(x_mvnc_interval)
+d <- mv_random("MVSNC", 8, M, A, diag(2), diag(2), cens = .2, Ind = 3)
+names(d)
 
-## 3. MVSN: complete matrix-variate skew-normal data
-x_mvsn <- mv_random(
-  model = "MVSN", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi
-)
-dim(x_mvsn)
-
-## 4. MVSNC: skew-normal data with each censoring/missingness mechanism
-x_mvsnc_interval <- mv_random(
-  model = "MVSNC", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, cens = 0.20, Ind = 1
-)
-x_mvsnc_missing <- mv_random(
-  model = "MVSNC", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, cens = 0.20, Ind = 2
-)
-x_mvsnc_mixed <- mv_random(
-  model = "MVSNC", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, cens = 0.20, Ind = 3
-)
-names(x_mvsnc_interval)
-
-## 5. MVST: matrix-variate skew-t data; nu is required
-x_mvst <- mv_random(
-  model = "MVST", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, nu = 6
-)
-dim(x_mvst)
-
-## 6. MVRSN: row skew-normal data
-x_mvrsn <- mv_random(
-  model = "MVRSN", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi
-)
-mvrsn_latent <- mv_random(
-  model = "MVRSN", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, return_latent = TRUE
-)
-names(mvrsn_latent)
-dim(mvrsn_latent$X)
-dim(mvrsn_latent$W)
-
-## 7. MVREN: row exponential-normal data
-## The identified high-level interface uses lambda_i = 1.
-x_mvren <- mv_random(
-  model = "MVREN", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi
-)
-mvren_latent <- mv_random(
-  model = "MVREN", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, lambda = rep(1, p),
-  return_latent = TRUE
-)
-names(mvren_latent)
-dim(mvren_latent$X)
-dim(mvren_latent$W)
-
-## 8. MVNIG: complete data (cens = NULL or 0) and censored data
-x_mvnig_complete <- mv_random(
-  model = "MVNIG", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, gamma_tilde = 2
-)
-x_mvnig_interval <- mv_random(
-  model = "MVNIG", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, cens = 0.20, Ind = 1,
-  gamma_tilde = 2
-)
-x_mvnig_missing <- mv_random(
-  model = "MVNIG", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, cens = 0.20, Ind = 2,
-  gamma_tilde = 2
-)
-x_mvnig_mixed <- mv_random(
-  model = "MVNIG", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, cens = 0.20, Ind = 3,
-  gamma_tilde = 2
-)
-names(x_mvnig_complete)
-
-## 9. MVVG: matrix-variate variance-gamma data
-x_mvvg <- mv_random(
-  model = "MVVG", n = 5, M = M, A = A,
-  Sigma = Sigma, Psi = Psi, rate = 1.5
-)
-dim(x_mvvg)
+# Additional model parameters are explicit.
+t <- mv_random("MVST", 8, M, A, diag(2), diag(2), nu = 6)
+g <- mv_random("MVVG", 8, M, A, diag(2), diag(2), rate = 1.5)
 }
 \seealso{
-\code{\link[=mv_fit]{mv_fit()}}, \code{\link[=mv_monte_carlo]{mv_monte_carlo()}}
-
 Other MVCens main interface:
 \code{\link[=mv_fit]{mv_fit()}},
 \code{\link[=mv_monte_carlo]{mv_monte_carlo()}}

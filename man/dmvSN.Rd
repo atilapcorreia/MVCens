@@ -34,15 +34,17 @@ Gaussian component perturbed by a half-normal latent skewing variable. The
 matrix-variate likelihood functions call this kernel after vectorizing each
 \code{p} by \code{q} observation.
 }
+\details{
+This is a vector density, not a sample-array interface. For a
+matrix observation, stack columns with \code{as.vector()} and use
+\code{kronecker(Psi, Sigma)} for the Gaussian covariance. Numerical
+stabilization can modify nearly singular covariance inputs.
+}
 \examples{
 Y <- matrix(seq(-0.2, 0.9, length.out = 12), 3, 4)
 A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
 dmvsn(as.vector(Y), mu = rep(0, 12), Sigma = diag(12), lambda = as.vector(A))
 }
 \seealso{
-Other MVCens density functions:
-\code{\link[=dmvren]{dmvren()}},
-\code{\link[=dmvrsn]{dmvrsn()}},
-\code{\link[=dmvst]{dmvst()}}
+\code{\link[=loglik_mvsn]{loglik_mvsn()}}, \code{\link[=mv_random]{mv_random()}}
 }
-\concept{MVCens density functions}

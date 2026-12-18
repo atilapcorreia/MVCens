@@ -95,3 +95,13 @@ test_that("mv_monte_carlo uses the canonical explicit argument names", {
   expect_identical(actual, expected)
   expect_false("..." %in% actual)
 })
+
+
+test_that("MVHSN exposes the same generation and fitting entry points as other models", {
+  exports <- getNamespaceExports("MVCens")
+  expect_true(all(c("mv_random", "mv_fit", "mv_monte_carlo",
+                    "dmvhsn", "mvhsn_theoretical_moments") %in% exports))
+  expect_false(any(c("rmvhsn", "mvhsn_ecm") %in% exports))
+  expect_true(is.function(getFromNamespace("rmvhsn", "MVCens")))
+  expect_true(is.function(getFromNamespace("mvhsn_ecm", "MVCens")))
+})

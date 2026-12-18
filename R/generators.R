@@ -13,6 +13,7 @@
 #' @return Invisibly returns `TRUE` if all inputs are valid.
 #'
 #' @keywords internal
+#' @noRd
 validate_matrix_generator_inputs <- function(n, M, Sigma, Psi, A = NULL, require_A = FALSE) {
   if (!is.numeric(n) || length(n) != 1L || !is.finite(n) || n <= 0 || n != as.integer(n)) {
     stop("'n' must be a positive integer.")
@@ -77,6 +78,7 @@ rmvn_matrix <- function(n, M, Sigma, Psi) {
 #' `X[, , i]` is one simulated matrix observation.
 #'
 #' @keywords internal
+#' @noRd
 rmvsn <- function(n, M, A, Sigma, Psi) {
 
   validate_matrix_generator_inputs(n = n, M = M, Sigma = Sigma, Psi = Psi, A = A, require_A = TRUE)
@@ -130,6 +132,7 @@ rmvsn <- function(n, M, A, Sigma, Psi) {
 #' }
 #'
 #' @keywords internal
+#' @noRd
 rmatrix_censored <- function(n, cens, Ind = 1, M, Sigma, Psi, A = NULL, dist = c("SN", "Normal")) {
 
   dist <- match.arg(dist)
@@ -259,6 +262,7 @@ rmatrix_censored <- function(n, cens, Ind = 1, M, Sigma, Psi, A = NULL, dist = c
 #' @return A numeric array of dimension \eqn{p \times q \times n}.
 #'
 #' @keywords internal
+#' @noRd
 rmvst <- function(n, M, A, Sigma, Psi, nu) {
   validate_matrix_generator_inputs(
     n = n,
@@ -330,6 +334,7 @@ rmvst <- function(n, M, A, Sigma, Psi, nu) {
 #' }
 #'
 #' @keywords internal
+#' @noRd
 rmvnig <- function(n, cens, Ind, M, Sigma, Psi, A, gamma_tilde = 2) {
   # ------------------------------------------------------------
   # Generate n samples from MVNIG_{p x q}(M, A, Sigma, Psi, gamma_tilde)
@@ -493,6 +498,7 @@ rmvnig <- function(n, cens, Ind, M, Sigma, Psi, A, gamma_tilde = 2) {
 #' }
 #'
 #' @keywords internal
+#' @noRd
 rmvvg <- function(n, M, A, Sigma, Psi, rate = 1) {
   if (!is.numeric(n) ||
       length(n) != 1L ||
@@ -581,6 +587,7 @@ rmvvg <- function(n, M, A, Sigma, Psi, rate = 1) {
 #'   with `X` and `W`.
 #'
 #' @keywords internal
+#' @noRd
 rmvrsn <- function(n, M, A, Sigma, Psi, seed = NULL, return_latent = FALSE) {
   if (!is.null(seed)) {
     set.seed(seed)
@@ -640,6 +647,7 @@ rmvrsn <- function(n, M, A, Sigma, Psi, seed = NULL, return_latent = FALSE) {
 #'   matrix of latent exponential variables.
 #'
 #' @keywords internal
+#' @noRd
 rmvren <- function(n,
                    M,
                    A,

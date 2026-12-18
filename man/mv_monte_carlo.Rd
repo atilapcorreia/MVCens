@@ -2,7 +2,7 @@
 % Please edit documentation in R/monte_carlo_engine.R
 \name{mv_monte_carlo}
 \alias{mv_monte_carlo}
-\title{Run a Monte Carlo campaign for a registered MVCens model}
+\title{Run repeated simulation and estimation experiments}
 \usage{
 mv_monte_carlo(
   model,
@@ -33,23 +33,26 @@ mv_monte_carlo(
 )
 }
 \arguments{
-\item{model}{One of \code{MVN}, \code{MVNC}, \code{MVSN}, \code{MVSNC}, \code{MVST}, \code{MVRSN}, or
-\code{MVREN}.}
+\item{model}{One of \code{MVN}, \code{MVNC}, \code{MVSN}, \code{MVSNC}, \code{MVST}, \code{MVRSN},
+\code{MVHSN}, or \code{MVREN}. MVHSN generates and fits complete observations.}
 
-\item{sample_sizes}{Positive integer vector of sample sizes.}
+\item{sample_sizes}{Nonempty positive integer vector; default
+\code{c(50, 100, 200, 400)}. MVHSN default initialization requires sizes >= 3.}
 
-\item{replications}{Positive number of replications per sample size.}
+\item{replications}{Positive integer number of replications per sample size.}
 
 \item{truth}{Named list containing the data-generating parameters, typically
 \code{M}, \code{Sigma}, \code{Psi}, and, for skewed or latent-effect models, \code{A}.
 \code{MVST} may also obtain \code{nu} from this list and \code{MVREN} may obtain \code{lambda}
 from it.}
 
-\item{workers}{Number of parallel workers; \code{NULL} uses all logical CPUs.}
+\item{workers}{Positive integer worker count. \code{NULL} uses all logical
+CPUs, capped at the number of tasks. Use \code{1} for sequential execution.}
 
-\item{precision}{ECM convergence tolerance.}
+\item{precision}{Positive finite convergence tolerance; default \code{1e-6}.}
 
-\item{max_iter}{Maximum ECM iterations.}
+\item{max_iter}{Positive integer iteration limit; default \code{500}.
+Reaching the limit does not imply convergence.}
 
 \item{seed}{Integer random seed.}
 
@@ -57,179 +60,97 @@ from it.}
 MVREN ECM iteration progress. Files are removed when each replication
 finishes. \code{NULL} disables progress reporting.}
 
-\item{cens}{Censoring proportion for \code{MVNC} and \code{MVSNC}. It must be supplied
+\item{cens}{Censoring proportion in \verb{[0, 1]} for \code{MVNC} and \code{MVSNC}. Required
 for censored campaigns.}
 
 \item{Ind}{Integer censoring/missingness mechanism for \code{MVNC} and \code{MVSNC}:
 \code{1} for interval censoring, \code{2} for missing values, and \code{3} for a mixture.}
 
-\item{verbose}{Logical verbosity control passed to models that support it.}
+\item{verbose}{Logical iteration output; default \code{FALSE}. Passed only to
+models that support it.}
 
 \item{nu}{Optional degrees of freedom for \code{MVST}. If \code{NULL}, the value in
-\code{truth$nu} is used.}
+\code{truth$nu} is used. One of these must be supplied, and it must be
+greater than two because each sample is also fitted.}
 
 \item{lambda}{Optional exponential-rate vector used when generating \code{MVREN}
-samples. If \code{NULL}, \code{truth$lambda} is used; if that is also \code{NULL}, the
+samples; supplied entries must be one. If \code{NULL}, \code{truth$lambda} is
+used; if that is also \code{NULL}, the
 MVREN generator uses its identified vector of ones.}
 
-\item{epsilon}{Optional numerical tolerance for \code{MVSN}, \code{MVSNC}, and \code{MVST}.}
+\item{epsilon}{Positive numerical stabilization tolerance for \code{MVSN},
+\code{MVSNC}, and \code{MVST}; \code{NULL} uses \code{1e-8}.}
 
-\item{get.nu}{Optional logical control for updating \code{nu} in \code{MVST}.}
+\item{get.nu}{Logical MVST control; \code{NULL} uses \code{TRUE} (estimate \code{nu}).}
 
-\item{nu_bounds}{Optional length-two interval for the MVST \code{nu} update.}
+\item{nu_bounds}{Length-two increasing interval above two for the MVST
+degrees-of-freedom update; \code{NULL} uses \code{c(2.01, 150)}.}
 
-\item{normalize_Psi}{Optional logical control for MVRSN normalization of
-\code{Psi}.}
+\item{normalize_Psi}{Logical MVRSN control; \code{NULL} uses \code{TRUE}, rescaling
+\code{Psi} to determinant one and compensating in \code{Sigma}.}
 
-\item{M_init}{Optional initial location matrix for \code{MVRSN} and \code{MVREN}.}
+\item{M_init, A_init}{Optional finite \code{p} by \code{q} initial matrices for
+\code{MVRSN}, \code{MVHSN}, and \code{MVREN}. \code{NULL} uses model-specific initialization.}
 
-\item{A_init}{Optional initial latent-effect/skewness matrix for \code{MVRSN} and
-\code{MVREN}.}
+\item{Sigma_init, Psi_init}{Optional symmetric positive-definite initial
+matrices of dimensions \code{p} by \code{p} and \code{q} by \code{q} for those models.}
 
-\item{Sigma_init}{Optional initial row covariance matrix for \code{MVRSN} and
-\code{MVREN}.}
+\item{q_policy}{MVREN handling of a numerically near-singular conditional
+precision matrix: \code{"warn"} (regularize and warn; default), \code{"strict"}
+(stop), or \code{"regularize"} (regularize silently). See \code{\link[=dmvren]{dmvren()}}.}
 
-\item{Psi_init}{Optional initial column covariance matrix for \code{MVRSN} and
-\code{MVREN}.}
+\item{eig_floor}{Positive MVRSN eigenvalue floor; \code{NULL} uses \code{1e-8}.}
 
-\item{q_policy}{Optional MVREN \code{Q}-matrix handling policy: \code{"warn"},
-\code{"strict"}, or \code{"regularize"}.}
-
-\item{eig_floor}{Optional positive eigenvalue floor for \code{MVRSN}.}
-
-\item{monotone_tol}{Optional MVRSN likelihood-monotonicity tolerance.}
+\item{monotone_tol}{Nonnegative MVRSN tolerance for likelihood decreases;
+\code{NULL} uses \code{1e-7}.}
 }
 \value{
-A list with per-replication \code{results}, grouped \code{summary}, and the
-supplied \code{truth}. The summary contains one \verb{median_err_*} column for each
-error measure present in \code{results}; when no valid estimate is available
-for a measure within a sample-size group, its median is returned as \code{NA}
-rather than omitting the column. The summary is descriptive and does not
-change model defaults or fitted estimates.
+A list containing:
+\describe{
+\item{results}{One data-frame row per replication, including \code{model}, \code{n},
+\code{replication}, \code{loglik}, \code{BIC}, \code{iterations}, \code{converged}, \code{monotone},
+\code{det_Psi}, and \code{error}. Failed fits have an error message,
+\code{converged = FALSE}, and missing estimates and diagnostics.
+Error columns \code{err_M}, \code{err_A}, \code{err_Sigma}, \code{err_Psi}, and
+\code{err_lambda} are relative Frobenius errors, using absolute error
+when the true norm is effectively zero; \code{err_nu} is absolute error.
+Inapplicable measures are \code{NA}.}
+\item{summary}{One row per sample size: replication count,
+\code{convergence_rate} and \code{monotone_rate}, plus \code{median_iterations}
+and \verb{median_err_*}. Medians exclude missing values but include available
+estimates from nonconverged fits. Failed fits count against convergence;
+unavailable monotonicity diagnostics are excluded from its rate.
+All-missing error groups return \code{NA}; an all-missing rate can be \code{NaN}.}
+\item{truth}{The supplied generating-parameter list.}
+}
 }
 \description{
-Runs repeated generate-and-fit experiments for a registered estimable model.
-This is intended to reproduce the Monte Carlo style used in the accompanying
-matrix-variate articles: data are generated from a known matrix-valued truth,
-the corresponding EM-type estimator is fitted, and estimation error is
-summarized across replications. Independent replications are distributed
-across all available logical CPU threads by default. ECM iterations remain
-sequential, preserving their mathematical update order. Random streams are
-reproducible across worker counts for a fixed seed.
+Generate and fit a sample for each sample-size/replication pair. Independent
+random streams make results reproducible across worker counts for a fixed
+seed and task ordering. Parallelism applies to replications, not to ECM
+iterations. No campaign files are saved unless \code{progress_dir} is supplied.
+}
+\details{
+Fitting controls have the same meaning as in \code{\link[=mv_fit]{mv_fit()}}.
+Only \code{MVNC} and \code{MVSNC} support censored campaigns. \code{MVNIG} and \code{MVVG}
+have no estimator and are rejected. Warnings from individual fits are
+suppressed by the simulation engine; inspect \code{results} rather than
+relying on console output. Matrix error measures compare the supplied
+parameterization directly, so use matching covariance identification
+conventions in \code{truth} and fitting.
 }
 \examples{
-## Each campaign below uses one replication and one ECM iteration only to
-## demonstrate the interface. Increase both values for a real simulation.
+# Minimal syntax example; increase replications and max_iter for analysis.
 \donttest{
-p <- 2
-q <- 2
-M <- matrix(0, p, q)
-A <- matrix(c(0.4, 0.2, 0.1, 0.3), p, q)
-Sigma <- matrix(c(1.0, 0.2, 0.2, 1.0), p, p)
-Psi <- matrix(c(1.0, 0.1, 0.1, 1.0), q, q)
-truth_mvn <- list(M = M, Sigma = Sigma, Psi = Psi)
-truth_skew <- list(M = M, A = A, Sigma = Sigma, Psi = Psi)
+truth <- list(M = matrix(1, 2, 2), Sigma = diag(2), Psi = diag(2))
+mc <- mv_monte_carlo("MVN", sample_sizes = c(12, 20), replications = 2,
+                     truth = truth, workers = 1, max_iter = 2, seed = 123)
+mc$summary
+mc$results[c("n", "replication", "converged", "error")]
 
-## 1. MVN: one or several sample sizes can be studied.
-mc_mvn <- mv_monte_carlo(
-  model = "MVN", sample_sizes = c(20, 30), replications = 1,
-  truth = truth_mvn, workers = 1,
-  precision = 1e-6, max_iter = 1, seed = 123
-)
-mc_mvn$summary
-
-## 2. MVNC: all three censoring/missingness mechanisms.
-mc_mvnc_interval <- mv_monte_carlo(
-  "MVNC", sample_sizes = 20, replications = 1, truth = truth_mvn,
-  cens = 0.15, Ind = 1, workers = 1, max_iter = 1, seed = 123
-)
-mc_mvnc_missing <- mv_monte_carlo(
-  "MVNC", sample_sizes = 20, replications = 1, truth = truth_mvn,
-  cens = 0.15, Ind = 2, workers = 1, max_iter = 1, seed = 123
-)
-mc_mvnc_mixed <- mv_monte_carlo(
-  "MVNC", sample_sizes = 20, replications = 1, truth = truth_mvn,
-  cens = 0.15, Ind = 3, workers = 1, max_iter = 1, seed = 123
-)
-
-## 3. MVSN: epsilon is forwarded to the skew-normal ECM fit.
-mc_mvsn <- mv_monte_carlo(
-  "MVSN", sample_sizes = 20, replications = 1, truth = truth_skew,
-  epsilon = 1e-8, workers = 1, max_iter = 1, seed = 123
-)
-
-## 4. MVSNC: all three mechanisms are supported here as well.
-mc_mvsnc_interval <- mv_monte_carlo(
-  "MVSNC", sample_sizes = 20, replications = 1, truth = truth_skew,
-  cens = 0.15, Ind = 1, epsilon = 1e-8,
-  workers = 1, max_iter = 1, seed = 123
-)
-mc_mvsnc_missing <- mv_monte_carlo(
-  "MVSNC", sample_sizes = 20, replications = 1, truth = truth_skew,
-  cens = 0.15, Ind = 2, epsilon = 1e-8,
-  workers = 1, max_iter = 1, seed = 123
-)
-mc_mvsnc_mixed <- mv_monte_carlo(
-  "MVSNC", sample_sizes = 20, replications = 1, truth = truth_skew,
-  cens = 0.15, Ind = 3, epsilon = 1e-8,
-  workers = 1, max_iter = 1, seed = 123
-)
-
-## 5. MVST: nu can come from truth or be supplied directly.
-truth_mvst <- c(truth_skew, list(nu = 6))
-mc_mvst_fixed <- mv_monte_carlo(
-  "MVST", sample_sizes = 20, replications = 1, truth = truth_mvst,
-  get.nu = FALSE, epsilon = 1e-8,
-  workers = 1, max_iter = 1, seed = 123
-)
-mc_mvst_estimated <- mv_monte_carlo(
-  "MVST", sample_sizes = 20, replications = 1, truth = truth_mvst,
-  get.nu = TRUE, nu_bounds = c(2.01, 50), epsilon = 1e-8,
-  workers = 1, max_iter = 1, seed = 123
-)
-mc_mvst_nu_argument <- mv_monte_carlo(
-  "MVST", sample_sizes = 20, replications = 1, truth = truth_skew,
-  nu = 6, get.nu = FALSE,
-  workers = 1, max_iter = 1, seed = 123
-)
-
-## 6. MVRSN: Psi normalization can be enabled or disabled.
-mc_mvrsn_normalized <- mv_monte_carlo(
-  "MVRSN", sample_sizes = 20, replications = 1, truth = truth_skew,
-  normalize_Psi = TRUE, eig_floor = 1e-8, monotone_tol = 1e-7,
-  workers = 1, max_iter = 1, seed = 123
-)
-mc_mvrsn_custom <- mv_monte_carlo(
-  "MVRSN", sample_sizes = 20, replications = 1, truth = truth_skew,
-  normalize_Psi = FALSE,
-  M_init = M, A_init = A, Sigma_init = Sigma, Psi_init = Psi,
-  verbose = FALSE, workers = 1, max_iter = 1, seed = 123
-)
-
-## 7. MVREN: lambda is fixed to one under the identified parameterization.
-truth_mvren <- c(truth_skew, list(lambda = rep(1, p)))
-mc_mvren_warn <- mv_monte_carlo(
-  "MVREN", sample_sizes = 20, replications = 1, truth = truth_mvren,
-  q_policy = "warn", workers = 1, max_iter = 1, seed = 123
-)
-mc_mvren_strict <- mv_monte_carlo(
-  "MVREN", sample_sizes = 20, replications = 1, truth = truth_mvren,
-  q_policy = "strict", workers = 1, max_iter = 1, seed = 123
-)
-mc_mvren_regularized <- mv_monte_carlo(
-  "MVREN", sample_sizes = 20, replications = 1, truth = truth_skew,
-  lambda = rep(1, p), q_policy = "regularize",
-  M_init = M, A_init = A, Sigma_init = Sigma, Psi_init = Psi,
-  workers = 1, max_iter = 1, seed = 123
-)
-
-## Optional MVREN transient progress files.
-mc_mvren_progress <- mv_monte_carlo(
-  "MVREN", sample_sizes = 20, replications = 1, truth = truth_mvren,
-  q_policy = "warn", progress_dir = tempdir(),
-  workers = 1, max_iter = 1, seed = 123
-)
-
+truth_h <- c(truth, list(A = matrix(.2, 2, 2)))
+mc_h <- mv_monte_carlo("MVHSN", sample_sizes = 8, replications = 1,
+                       truth = truth_h, workers = 1, max_iter = 1)
 }
 }
 \seealso{

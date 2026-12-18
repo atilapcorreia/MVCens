@@ -2,7 +2,7 @@
 % Please edit documentation in R/model_mvren.R
 \name{mvren_covariances}
 \alias{mvren_covariances}
-\title{Compute row and column covariance summaries of an MVREN distribution}
+\title{Row and column second moments of the MVREN distribution}
 \usage{
 mvren_covariances(M, A, Sigma, Psi, lambda = NULL)
 }
@@ -40,19 +40,9 @@ A list containing:
 }
 }
 \description{
-Computes the row and column covariance summaries associated with a
-matrix-variate row exponential-normal distribution from its latent-effect
-matrix, row and column covariance matrices, and row-specific exponential
-rate parameters. These summaries combine the separable matrix-normal
-covariance contribution with the variability induced by independent
-exponential row effects. They describe row-wise and column-wise second
-moments of the matrix-valued observation, not a fitted model.
-}
-\details{
-For the identified model used by \code{mv_random()} and \code{mv_fit()}, use
-the default unit-rate vector. The optional argument is retained here to
-evaluate covariance summaries for an explicitly supplied general
-parameterization.
+Compute centered row and column second moments, including the Gaussian
+noise and exponential row effects. These are unnormalized matrix summaries,
+not the covariance of the vectorized observation.
 }
 \examples{
 M <- matrix(0, 3, 4)
@@ -65,7 +55,6 @@ mvren_covariances(
 \seealso{
 Other MVCens MVREN functions:
 \code{\link[=dmvren]{dmvren()}},
-\code{\link[=loglik_mvren]{loglik_mvren()}},
 \code{\link[=mvren_article_parameters]{mvren_article_parameters()}},
 \code{\link[=mvren_mean]{mvren_mean()}}
 }

@@ -246,12 +246,8 @@ mvrsn_log_pmvnorm_upper <- function(upper, mean, sigma) {
 
 #' Mean matrix of the MVRSN distribution
 #'
-#' Computes the theoretical mean under the matrix-variate row skew-normal
-#' (MVRSN) representation. In this model, independent standard half-normal
-#' latent variables act row by row through a diagonal skewing mechanism,
-#' producing the stochastic form `X = M + W A + V`, with matrix-normal noise
-#' `V`.
-#'
+#' Return `M + sqrt(2 / pi) * A`, the marginal mean under independent
+#' standard half-normal row effects. The location `M` alone is not the mean.
 #' @param M Numeric `p` by `q` location matrix.
 #' @param A Numeric `p` by `q` skewness matrix.
 #'
@@ -273,24 +269,21 @@ mvrsn_mean <- function(M, A) {
   M + sqrt(2 / pi) * A
 }
 
-#' Row and column covariance summaries of the MVRSN distribution
+#' Row and column second moments of the MVRSN distribution
 #'
-#' Computes the theoretical row and column covariance summaries of the
-#' matrix-variate row skew-normal distribution. The summaries combine the
-#' separable matrix-normal covariance contribution with the row-specific
-#' half-normal skewing contribution induced by `A`. They correspond to row-wise
-#' and column-wise second moments of the matrix-valued observation, not to the
-#' full vectorized Kronecker covariance matrix.
-#'
-#' @param M Location matrix. It is accepted for API symmetry and dimension
-#'   validation, but it does not enter the covariance formula.
+#' Compute centered row and column second moments, including the Gaussian
+#' noise and half-normal row effects. These are unnormalized matrix summaries,
+#' not the covariance of the vectorized observation.
+#' @param M Numeric `p` by `q` location matrix, accepted for dimension
+#'   validation; it does not enter the covariance formula.
 #' @param A Skewness matrix of dimension \eqn{p \times q}.
 #' @param Sigma Positive definite row covariance matrix of dimension
 #'   \eqn{p \times p}.
 #' @param Psi Positive definite column covariance matrix of dimension
 #'   \eqn{q \times q}.
 #' @return A list with `row` (`p` by `p`) and `column` (`q` by `q`) covariance
-#'   summaries.
+#'   summaries: expectations of centered `X %*% t(X)` and `t(X) %*% X`,
+#'   respectively. Neither summary is divided by a matrix dimension.
 #'
 #' @examples
 #' M <- matrix(0, 3, 4)
@@ -335,6 +328,9 @@ mvrsn_covariances <- function(M, A, Sigma, Psi) {
 #' @return A numeric scalar containing the density evaluated at \code{X}.
 #'   When \code{log = TRUE}, the corresponding log-density is returned.
 #'
+#' @details Evaluates one complete matrix only. For a sample array, use
+#'   [loglik_mvrsn()]. `Sigma` and `Psi` describe the Gaussian component;
+#'   [mvrsn_covariances()] includes variability from the latent row effects.
 #' @examples
 #' X <- matrix(seq(-0.2, 0.9, length.out = 12), 3, 4)
 #' M <- matrix(0, 3, 4)
@@ -343,7 +339,6 @@ mvrsn_covariances <- function(M, A, Sigma, Psi) {
 #'   X = X, M = M, A = A,
 #'   Sigma = diag(3), Psi = diag(4)
 #' )
-#' @family MVCens density functions
 #' @family MVCens MVRSN functions
 #' @export
 dmvrsn <- function(X, M, A, Sigma, Psi, log = FALSE) {
@@ -383,29 +378,32 @@ dmvrsn <- function(X, M, A, Sigma, Psi, log = FALSE) {
   if (log) log_density else exp(log_density)
 }
 
-#' Log-likelihood function of the MVRSN distribution
+#' Total log-likelihood for the matrix-variate row skew-normal model
 #'
-#' Sums the closed-form MVRSN log-density over a sample array with dimensions
-#' `p` by `q` by `n`. Each slice `X_array[, , i]` is treated as one
-#' matrix-valued observation with row-specific latent skewness.
+#' Evaluate supplied parameters by summing contributions from the X_array sample.
+#' This function does not estimate parameters; use [mv_fit()] for estimation.
 #'
-#' @param X_array Numeric sample array with dimensions `p` by `q` by `n`.
-#' @param M Numeric `p` by `q` location matrix.
-#' @param A Numeric `p` by `q` skewness matrix.
-#' @param Sigma Positive-definite `p` by `p` row covariance matrix.
-#' @param Psi Positive-definite `q` by `q` column covariance matrix.
-#' @return A finite numeric scalar containing the observed-data log-likelihood.
+#' @param X_array Numeric `p` by `q` by `n` array. Contains complete, finite observations.
+#' @param M Finite numeric `p` by `q` location matrix.
+#' @param Sigma,Psi Symmetric positive-definite `p` by `p` and `q` by `q`
+#'   Gaussian covariance matrices, respectively.
+#' @param A Finite numeric `p` by `q` latent-effect matrix.
+#'
+#' @return Numeric scalar: the total log-likelihood, not the average.
+#'
+#' @details Complete-data evaluation only; missing observations are not
+#'   integrated out. Numerical probability or density evaluation can underflow
+#'   in extreme parameter settings; finiteness is not guaranteed.
 #'
 #' @examples
-#' x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-#' M <- matrix(0, 3, 4)
-#' A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
+#' x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+#' M <- matrix(0, 2, 2)
+#' A <- matrix(.2, 2, 2)
 #' loglik_mvrsn(
-#'   x, M = M, A = A,
-#'   Sigma = diag(3), Psi = diag(4)
+#'   X_array = x, M = M, A = A, 
+#'   Sigma = diag(2), Psi = diag(2)
 #' )
-#' @family MVCens likelihood functions
-#' @family MVCens MVRSN functions
+#' @seealso [mv_fit()], [dmvrsn()]
 #' @export
 loglik_mvrsn <- function(X_array, M, A, Sigma, Psi) {
   X_array <- mvrsn_validate_sample_array(X_array)
@@ -446,6 +444,7 @@ loglik_mvrsn <- function(X_array, M, A, Sigma, Psi) {
 #'   BIC, and monotonicity diagnostics.
 #'
 #' @keywords internal
+#' @noRd
 mvrsn_ecm <- function(X,
                       max_iter = 200,
                       precision = 1e-6,
@@ -662,7 +661,8 @@ mvrsn_ecm <- function(X,
 #'
 #' @param normalize_Psi Logical scalar indicating whether `Psi` is normalized
 #'   to determinant one, with reciprocal scaling applied to `Sigma`.
-#' @return A named list containing `M`, `A`, `Sigma`, and `Psi`.
+#' @return A named list with `M` and `A` (`3` by `4`), `Sigma` (`3` by `3`),
+#'   and `Psi` (`4` by `4`).
 #' @details The parameter values are provided as a reproducible reference set;
 #'   they are not fitted or estimated by this function.
 #'

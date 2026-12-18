@@ -2,49 +2,43 @@
 % Please edit documentation in R/kernels_mvsn_mvsnc.R
 \name{loglik_mvsn}
 \alias{loglik_mvsn}
-\title{Matrix-variate skew-normal log-likelihood}
+\title{Total log-likelihood for the matrix-variate skew-normal model}
 \usage{
 loglik_mvsn(X, muM, AM, SigmaM, PsiM, epsilon = 1e-08)
 }
 \arguments{
-\item{X}{Numeric array with dimensions \eqn{p \times q \times n}.}
+\item{X}{Numeric \code{p} by \code{q} by \code{n} array. Contains complete, finite observations.}
 
-\item{muM}{Location matrix of dimension \eqn{p \times q}.}
+\item{muM}{Finite numeric \code{p} by \code{q} location matrix.}
 
-\item{AM}{Skewness matrix of dimension \eqn{p \times q}.}
+\item{AM}{Finite numeric \code{p} by \code{q} latent-effect matrix.}
 
-\item{SigmaM}{Row covariance matrix of dimension \eqn{p \times p}.}
+\item{SigmaM, PsiM}{Symmetric positive-definite \code{p} by \code{p} and \code{q} by \code{q}
+Gaussian covariance matrices, respectively.}
 
-\item{PsiM}{Column covariance matrix of dimension \eqn{q \times q}.}
-
-\item{epsilon}{Numerical tolerance for covariance regularization.}
+\item{epsilon}{Positive numerical stabilization tolerance; default \code{1e-8}.}
 }
 \value{
-A finite numeric scalar containing the total log-likelihood.
+Numeric scalar: the total log-likelihood, not the average.
 }
 \description{
-Computes the total log-likelihood for complete matrix-variate skew-normal
-data. The model uses the stochastic representation \verb{X = M + W A + V}, where
-\code{W} is a positive half-normal latent variable and \code{V} is matrix-normal noise
-with separable row and column covariance. Each \code{p} by \code{q} observation is
-vectorized and evaluated through the corresponding multivariate
-skew-normal density with Kronecker covariance structure.
+Evaluate supplied parameters by summing contributions from the X sample.
+This function does not estimate parameters; use \code{\link[=mv_fit]{mv_fit()}} for estimation.
+}
+\details{
+Complete-data evaluation only; missing observations are not
+integrated out. Numerical probability or density evaluation can underflow
+in extreme parameter settings; finiteness is not guaranteed.
 }
 \examples{
-x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
+x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+M <- matrix(0, 2, 2)
+A <- matrix(.2, 2, 2)
 loglik_mvsn(
-  x, muM = matrix(0, 3, 4), AM = A,
-  SigmaM = diag(3), PsiM = diag(4)
+  X = x, muM = M, AM = A, 
+  SigmaM = diag(2), PsiM = diag(2)
 )
 }
 \seealso{
-Other MVCens likelihood functions:
-\code{\link[=loglik_mvn]{loglik_mvn()}},
-\code{\link[=loglik_mvnc]{loglik_mvnc()}},
-\code{\link[=loglik_mvren]{loglik_mvren()}},
-\code{\link[=loglik_mvrsn]{loglik_mvrsn()}},
-\code{\link[=loglik_mvsnc]{loglik_mvsnc()}},
-\code{\link[=loglik_mvst]{loglik_mvst()}}
+\code{\link[=mv_fit]{mv_fit()}}, \code{\link[=dmvsn]{dmvsn()}}
 }
-\concept{MVCens likelihood functions}

@@ -94,24 +94,13 @@ repository and its archive structure.
 
 \examples{
 \dontrun{
-# Download and process the data
-beijing <- prepare_beijing_mvren(output_dir = "~/Beijing")
-
-# Access the standardized array and observation metadata
-X <- beijing$X_std
-dim(X)
+# Downloads and writes source and processed files.
+beijing <- prepare_beijing_mvren(output_dir = tempdir())
+dim(beijing$X_std)
 head(beijing$obs_info)
 beijing$scaling
-
-# Optionally fit a matrix-variate model
-fit <- mv_fit(model = "MVREN", X = X,
-              precision = 1e-6, max_iter = 200)
-
-# Read saved results without preprocessing again
-saved <- readRDS("~/Beijing/beijing_mvren_processed.rds")
 }
-
 }
 \seealso{
-\code{\link{mv_fit}}, \code{\link[base]{readRDS}}
+\code{\link{mv_fit}}, \code{readRDS}
 }

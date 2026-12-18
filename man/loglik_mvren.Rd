@@ -2,7 +2,7 @@
 % Please edit documentation in R/model_mvren.R
 \name{loglik_mvren}
 \alias{loglik_mvren}
-\title{Observed-data log-likelihood of the MVREN distribution}
+\title{Total log-likelihood for the matrix-variate row exponential-normal model}
 \usage{
 loglik_mvren(
   X_array,
@@ -16,18 +16,14 @@ loglik_mvren(
 )
 }
 \arguments{
-\item{X_array}{A numeric three-dimensional array with dimensions \code{p} by
-\code{q} by \code{n}, containing \code{n} matrix-valued observations.}
+\item{X_array}{Numeric \code{p} by \code{q} by \code{n} array. Contains complete, finite observations.}
 
-\item{M}{A numeric \code{p} by \code{q} location matrix.}
+\item{M}{Finite numeric \code{p} by \code{q} location matrix.}
 
-\item{A}{A numeric \code{p} by \code{q} row-specific latent-effect matrix.}
+\item{A}{Finite numeric \code{p} by \code{q} latent-effect matrix.}
 
-\item{Sigma}{A symmetric positive-definite \code{p} by \code{p} row covariance
-matrix.}
-
-\item{Psi}{A symmetric positive-definite \code{q} by \code{q} column covariance
-matrix.}
+\item{Sigma, Psi}{Symmetric positive-definite \code{p} by \code{p} and \code{q} by \code{q}
+Gaussian covariance matrices, respectively.}
 
 \item{lambda}{An optional numeric vector of length \code{p} containing finite,
 strictly positive exponential rate parameters. When \code{NULL}, a vector of
@@ -36,53 +32,34 @@ values here are supported only to evaluate a supplied general
 parameterization.}
 
 \item{eig_floor}{A positive numeric scalar specifying the minimum numerical
-eigenvalue allowed for the matrix \code{Q} used in each density evaluation.
-The default is \code{1e-10}.}
+eigenvalue allowed for the matrix \code{Q}. The default is \code{1e-10}.}
 
-\item{q_policy}{A character string specifying how to handle a matrix \code{Q}
-whose smallest eigenvalue is below \code{eig_floor}. Available options are
-\code{"warn"}, \code{"strict"}, and \code{"regularize"}; see \code{\link[=dmvren]{dmvren()}} for details.}
+\item{q_policy}{Character string indicating how to handle cases in which
+the smallest eigenvalue of \code{Q} is less than \code{eig_floor}.
+Available options are \code{"warn"}, which regularizes \code{Q} and
+issues a warning; \code{"strict"}, which stops with an error; and
+\code{"regularize"}, which applies the regularization silently.}
 }
 \value{
-A numeric scalar containing the observed-data log-likelihood of the
-supplied sample.
+Numeric scalar: the total log-likelihood, not the average.
 }
 \description{
-Evaluates the observed-data log-likelihood of a sample from the
-matrix-variate row exponential-normal (MVREN) distribution by summing the
-individual log-density contributions of the matrix-valued observations.
-Each slice \code{X_array[, , i]} is evaluated by \code{\link[=dmvren]{dmvren()}} under the
-row-specific exponential latent-effect representation.
+Evaluate supplied parameters by summing contributions from the X_array sample.
+This function does not estimate parameters; use \code{\link[=mv_fit]{mv_fit()}} for estimation.
 }
 \details{
-The identified MVREN model used by \code{mv_fit()} fixes every
-\code{lambda_i} to one. This lower-level evaluator retains the optional rate
-vector for explicit likelihood calculations under a supplied general
-parameterization.
+\code{lambda = NULL} uses unit rates, matching \code{\link[=mv_fit]{mv_fit()}}. Non-unit
+rates are supported here only to evaluate an explicit parameterization.
 }
 \examples{
-x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-M <- matrix(0, 3, 4)
-A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
+x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+M <- matrix(0, 2, 2)
+A <- matrix(.2, 2, 2)
 loglik_mvren(
-  x, M = M, A = A,
-  Sigma = diag(3), Psi = diag(4)
+  X_array = x, M = M, A = A, 
+  Sigma = diag(2), Psi = diag(2)
 )
 }
 \seealso{
-Other MVCens likelihood functions:
-\code{\link[=loglik_mvn]{loglik_mvn()}},
-\code{\link[=loglik_mvnc]{loglik_mvnc()}},
-\code{\link[=loglik_mvrsn]{loglik_mvrsn()}},
-\code{\link[=loglik_mvsn]{loglik_mvsn()}},
-\code{\link[=loglik_mvsnc]{loglik_mvsnc()}},
-\code{\link[=loglik_mvst]{loglik_mvst()}}
-
-Other MVCens MVREN functions:
-\code{\link[=dmvren]{dmvren()}},
-\code{\link[=mvren_article_parameters]{mvren_article_parameters()}},
-\code{\link[=mvren_covariances]{mvren_covariances()}},
-\code{\link[=mvren_mean]{mvren_mean()}}
+\code{\link[=mv_fit]{mv_fit()}}, \code{\link[=dmvren]{dmvren()}}
 }
-\concept{MVCens MVREN functions}
-\concept{MVCens likelihood functions}

@@ -11,7 +11,8 @@ mvrsn_article_parameters(normalize_Psi = TRUE)
 to determinant one, with reciprocal scaling applied to \code{Sigma}.}
 }
 \value{
-A named list containing \code{M}, \code{A}, \code{Sigma}, and \code{Psi}.
+A named list with \code{M} and \code{A} (\code{3} by \code{4}), \code{Sigma} (\code{3} by \code{3}),
+and \code{Psi} (\code{4} by \code{4}).
 }
 \description{
 Constructs a predefined collection of \code{3} by \code{4} parameters for the MVRSN
@@ -33,7 +34,6 @@ det(pars$Psi)
 \seealso{
 Other MVCens MVRSN functions:
 \code{\link[=dmvrsn]{dmvrsn()}},
-\code{\link[=loglik_mvrsn]{loglik_mvrsn()}},
 \code{\link[=mvrsn_covariances]{mvrsn_covariances()}},
 \code{\link[=mvrsn_mean]{mvrsn_mean()}}
 }

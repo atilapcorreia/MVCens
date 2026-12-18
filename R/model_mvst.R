@@ -13,12 +13,18 @@
 #'   `length(y)` by `length(y)`.
 #' @param lambda Numeric skewness vector with the same length as `y`.
 #' @param nu Positive scalar. Degrees of freedom.
-#' @param epsilon Numerical tolerance for positive-definiteness corrections.
+#' @param epsilon Positive tolerance for positive-definiteness corrections;
+#'   default `1e-8`.
 #' @param log Logical. If `TRUE`, returns the log-density.
 #'
 #' @return A numeric scalar containing the density, or the log-density when
 #'   `log = TRUE`.
 #'
+#' @details The input is one vectorized observation, with columns stacked
+#'   by `as.vector()`. `Sigma` is a Gaussian scale component, not the marginal
+#'   covariance. Density evaluation permits `nu > 0`, whereas [mv_fit()]
+#'   requires `nu > 2`. Nearly singular matrices are numerically stabilized.
+#' @seealso [loglik_mvst()], [mv_random()]
 #' @examples
 #' Y <- matrix(seq(-0.2, 0.9, length.out = 12), 3, 4)
 #' A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
@@ -26,7 +32,6 @@
 #'   y = as.vector(Y), mu = rep(0, 12), Sigma = diag(12),
 #'   lambda = as.vector(A), nu = 5
 #' )
-#' @family MVCens density functions
 #' @name dmvst
 #' @aliases dmvst
 #' @export
@@ -112,33 +117,35 @@ dmvst <- function(y, mu, Sigma, lambda, nu, epsilon = 1e-8, log = FALSE) {
   as.numeric(exp(log_dens))
 }
 
-#' Matrix-variate skew-t log-likelihood
+#' Total log-likelihood for the matrix-variate skew-t model
 #'
-#' Computes the log-likelihood for complete matrix-variate skew-\eqn{t} data.
-#' The MVST construction extends the skew-normal matrix model with a Gamma
-#' scale mixture, so that `A` controls asymmetry while `nu` controls tail
-#' weight. Each `p` by `q` observation in `X` is vectorized, using the
-#' Kronecker row and column scale structure implied by `SigmaM` and `PsiM`, and
-#' evaluated by [dmvst()].
+#' Evaluate supplied parameters by summing contributions from the X sample.
+#' This function does not estimate parameters; use [mv_fit()] for estimation.
 #'
-#' @param nu Positive scalar. Degrees of freedom.
-#' @param X Numeric array with dimensions \eqn{p \times q \times n}.
-#' @param muM Location matrix of dimension \eqn{p \times q}.
-#' @param AM Skewness matrix of dimension \eqn{p \times q}.
-#' @param SigmaM Row scale matrix of dimension \eqn{p \times p}.
-#' @param PsiM Column scale matrix of dimension \eqn{q \times q}.
-#' @param epsilon Numerical tolerance for positive-definiteness corrections.
+#' @param X Numeric `p` by `q` by `n` array. Contains complete, finite observations.
+#' @param muM Finite numeric `p` by `q` location matrix.
+#' @param SigmaM,PsiM Symmetric positive-definite `p` by `p` and `q` by `q`
+#'   scale matrices, respectively.
+#' @param AM Finite numeric `p` by `q` latent-effect matrix.
+#' @param nu Positive finite degrees of freedom. Density evaluation allows
+#'   any positive value; [mv_fit()] requires a value greater than two.
+#' @param epsilon Positive numerical stabilization tolerance; default `1e-8`.
 #'
-#' @return A finite numeric scalar containing the total log-likelihood.
+#' @return Numeric scalar: the total log-likelihood, not the average.
+#'
+#' @details Complete-data evaluation only; missing observations are not
+#'   integrated out. Numerical probability or density evaluation can underflow
+#'   in extreme parameter settings; finiteness is not guaranteed.
 #'
 #' @examples
-#' x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-#' A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
+#' x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+#' M <- matrix(0, 2, 2)
+#' A <- matrix(.2, 2, 2)
 #' loglik_mvst(
-#'   nu = 5, X = x, muM = matrix(0, 3, 4),
-#'   AM = A, SigmaM = diag(3), PsiM = diag(4)
+#'   nu = 5, X = x, muM = M, AM = A, 
+#'   SigmaM = diag(2), PsiM = diag(2)
 #' )
-#' @family MVCens likelihood functions
+#' @seealso [mv_fit()], [dmvst()]
 #' @export
 loglik_mvst <- function(nu, X, muM, AM, SigmaM, PsiM, epsilon = 1e-8) {
   if (length(dim(X)) != 3L) {
@@ -245,6 +252,7 @@ loglik_mvst <- function(nu, X, muM, AM, SigmaM, PsiM, epsilon = 1e-8) {
 #' }
 #'
 #' @keywords internal
+#' @noRd
 mvst_ecm <- function(X,
                      nu = 4,
                      precision = 1e-8,

@@ -23,17 +23,30 @@ reference-parameter functions are also available for direct calculations.
 
 \section{Supported models}{
 
-The high-level API recognizes \code{MVN}, \code{MVNC}, \code{MVSN}, \code{MVSNC}, \code{MVST},
-\code{MVRSN}, and \code{MVREN}. Generation is additionally available for \code{MVNIG} and
-\code{MVVG}. Censored models use \code{cc} as the censoring indicator and \code{LS} as the
-array of censoring limits.
+\tabular{llll}{
+Model \tab Generation \tab Fitting/Monte Carlo \tab Censored/missing data \cr
+MVN \tab Yes \tab Yes \tab No \cr
+MVNC \tab Yes \tab Yes \tab Yes \cr
+MVSN \tab Yes \tab Yes \tab No \cr
+MVSNC \tab Yes \tab Yes \tab Yes \cr
+MVST \tab Yes \tab Yes \tab No \cr
+MVRSN \tab Yes \tab Yes \tab No \cr
+MVHSN \tab Yes \tab Yes \tab No \cr
+MVREN \tab Yes \tab Yes \tab No \cr
+MVNIG \tab Yes \tab No \tab Generation only \cr
+MVVG \tab Yes \tab No \tab No
+}
+See \code{\link[=mv_fit]{mv_fit()}} for interval and missing-value encoding. Complete-data
+models do not interpret \code{NA} as a missing-data instruction.
 }
 
 \section{Numerical convention}{
 
 Matrix observations are stored in arrays of dimensions \code{p} by \code{q} by \code{n}.
 Covariance structures use a \code{p} by \code{p} row component (\code{Sigma}) and a \code{q} by
-\code{q} column component (\code{Psi}). Consult each function's help page for its
+\code{q} column component (\code{Psi}). Vectorization stacks columns, so the
+Gaussian covariance is \code{kronecker(Psi, Sigma)}. Location and Gaussian
+scale components need not be the marginal mean and covariance. Consult each function's help page for its
 model-specific arguments and return value.
 }
 

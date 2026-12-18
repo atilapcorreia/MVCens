@@ -58,16 +58,14 @@ observation. MVREN replaces a common latent shift with independent
 row-specific exponential variables, so each row can have its own asymmetric
 mean-shift magnitude while the Gaussian component keeps separable row and
 column covariance.
-The MVREN model extends the matrix-variate normal distribution by
-introducing independent, nonnegative row-specific latent effects, allowing
-different rows of the observation matrix to exhibit distinct directions
-and degrees of asymmetry.
 }
 \details{
 The identified MVREN model used by \code{mv_random()} and \code{mv_fit()}
 fixes every \code{lambda_i} to one. This lower-level density evaluator retains
-the optional rate vector so that a supplied general parameterization can
-be evaluated explicitly.
+the optional rate vector for explicit parameter evaluation. This function
+accepts one complete matrix; \code{\link[=loglik_mvren]{loglik_mvren()}} accepts a sample array.
+Covariance components describe the Gaussian noise; marginal second
+moments are provided by \code{\link[=mvren_covariances]{mvren_covariances()}}.
 }
 \examples{
 X <- matrix(seq(-0.2, 0.9, length.out = 12), 3, 4)
@@ -79,16 +77,9 @@ dmvren(
 )
 }
 \seealso{
-Other MVCens density functions:
-\code{\link[=dmvrsn]{dmvrsn()}},
-\code{\link[=dmvsn]{dmvsn()}},
-\code{\link[=dmvst]{dmvst()}}
-
 Other MVCens MVREN functions:
-\code{\link[=loglik_mvren]{loglik_mvren()}},
 \code{\link[=mvren_article_parameters]{mvren_article_parameters()}},
 \code{\link[=mvren_covariances]{mvren_covariances()}},
 \code{\link[=mvren_mean]{mvren_mean()}}
 }
 \concept{MVCens MVREN functions}
-\concept{MVCens density functions}

@@ -2,41 +2,38 @@
 % Please edit documentation in R/kernels_mvn_mvnc.R
 \name{loglik_mvn}
 \alias{loglik_mvn}
-\title{Matrix-variate normal log-likelihood}
+\title{Total log-likelihood for the matrix-variate normal model}
 \usage{
 loglik_mvn(samples, M, Sigma, Psi)
 }
 \arguments{
-\item{samples}{Numeric array with dimensions \eqn{p \times q \times n}.}
+\item{samples}{Numeric \code{p} by \code{q} by \code{n} array. Contains complete, finite observations.}
 
-\item{M}{Location matrix of dimension \eqn{p \times q}.}
+\item{M}{Finite numeric \code{p} by \code{q} location matrix.}
 
-\item{Sigma}{Row covariance matrix of dimension \eqn{p \times p}.}
-
-\item{Psi}{Column covariance matrix of dimension \eqn{q \times q}.}
+\item{Sigma, Psi}{Symmetric positive-definite \code{p} by \code{p} and \code{q} by \code{q}
+Gaussian covariance matrices, respectively.}
 }
 \value{
-A finite numeric scalar containing the total log-likelihood.
+Numeric scalar: the total log-likelihood, not the average.
 }
 \description{
-Computes the total observed-data log-likelihood under the matrix-variate
-normal distribution for complete matrix-valued observations. Each \code{p} by
-\code{q} slice in \code{samples} is evaluated using the location matrix \code{M}, row
-covariance \code{Sigma}, and column covariance \code{Psi}; the individual log-density
-contributions are summed.
+Evaluate supplied parameters by summing contributions from the samples sample.
+This function does not estimate parameters; use \code{\link[=mv_fit]{mv_fit()}} for estimation.
+}
+\details{
+Complete-data evaluation only; missing observations are not
+integrated out. Numerical probability or density evaluation can underflow
+in extreme parameter settings; finiteness is not guaranteed.
 }
 \examples{
-M <- matrix(0, 3, 4)
-x <- array(seq(-0.2, 0.9, length.out = 12), dim = c(3, 4, 1))
-loglik_mvn(x, M = M, Sigma = diag(3), Psi = diag(4))
+x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+M <- matrix(0, 2, 2)
+loglik_mvn(
+  samples = x, M = M, 
+  Sigma = diag(2), Psi = diag(2)
+)
 }
 \seealso{
-Other MVCens likelihood functions:
-\code{\link[=loglik_mvnc]{loglik_mvnc()}},
-\code{\link[=loglik_mvren]{loglik_mvren()}},
-\code{\link[=loglik_mvrsn]{loglik_mvrsn()}},
-\code{\link[=loglik_mvsn]{loglik_mvsn()}},
-\code{\link[=loglik_mvsnc]{loglik_mvsnc()}},
-\code{\link[=loglik_mvst]{loglik_mvst()}}
+\code{\link[=mv_fit]{mv_fit()}}
 }
-\concept{MVCens likelihood functions}

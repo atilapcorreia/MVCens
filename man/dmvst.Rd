@@ -18,7 +18,8 @@ dmvst(y, mu, Sigma, lambda, nu, epsilon = 1e-08, log = FALSE)
 
 \item{nu}{Positive scalar. Degrees of freedom.}
 
-\item{epsilon}{Numerical tolerance for positive-definiteness corrections.}
+\item{epsilon}{Positive tolerance for positive-definiteness corrections;
+default \code{1e-8}.}
 
 \item{log}{Logical. If \code{TRUE}, returns the log-density.}
 }
@@ -34,6 +35,12 @@ allowing both asymmetry and heavy tails. Matrix-variate skew-\eqn{t}
 observations are handled by \code{\link[=loglik_mvst]{loglik_mvst()}}, which vectorizes each \code{p} by
 \code{q} slice before calling this density.
 }
+\details{
+The input is one vectorized observation, with columns stacked
+by \code{as.vector()}. \code{Sigma} is a Gaussian scale component, not the marginal
+covariance. Density evaluation permits \code{nu > 0}, whereas \code{\link[=mv_fit]{mv_fit()}}
+requires \code{nu > 2}. Nearly singular matrices are numerically stabilized.
+}
 \examples{
 Y <- matrix(seq(-0.2, 0.9, length.out = 12), 3, 4)
 A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
@@ -43,9 +50,5 @@ dmvst(
 )
 }
 \seealso{
-Other MVCens density functions:
-\code{\link[=dmvren]{dmvren()}},
-\code{\link[=dmvrsn]{dmvrsn()}},
-\code{\link[=dmvsn]{dmvsn()}}
+\code{\link[=loglik_mvst]{loglik_mvst()}}, \code{\link[=mv_random]{mv_random()}}
 }
-\concept{MVCens density functions}

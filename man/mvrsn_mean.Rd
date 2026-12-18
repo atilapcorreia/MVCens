@@ -15,11 +15,8 @@ mvrsn_mean(M, A)
 A numeric \code{p} by \code{q} theoretical mean matrix.
 }
 \description{
-Computes the theoretical mean under the matrix-variate row skew-normal
-(MVRSN) representation. In this model, independent standard half-normal
-latent variables act row by row through a diagonal skewing mechanism,
-producing the stochastic form \verb{X = M + W A + V}, with matrix-normal noise
-\code{V}.
+Return \code{M + sqrt(2 / pi) * A}, the marginal mean under independent
+standard half-normal row effects. The location \code{M} alone is not the mean.
 }
 \examples{
 M <- matrix(0, 3, 4)
@@ -29,7 +26,6 @@ mvrsn_mean(M, A)
 \seealso{
 Other MVCens MVRSN functions:
 \code{\link[=dmvrsn]{dmvrsn()}},
-\code{\link[=loglik_mvrsn]{loglik_mvrsn()}},
 \code{\link[=mvrsn_article_parameters]{mvrsn_article_parameters()}},
 \code{\link[=mvrsn_covariances]{mvrsn_covariances()}}
 }

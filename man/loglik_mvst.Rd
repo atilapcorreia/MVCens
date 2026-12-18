@@ -2,51 +2,46 @@
 % Please edit documentation in R/model_mvst.R
 \name{loglik_mvst}
 \alias{loglik_mvst}
-\title{Matrix-variate skew-t log-likelihood}
+\title{Total log-likelihood for the matrix-variate skew-t model}
 \usage{
 loglik_mvst(nu, X, muM, AM, SigmaM, PsiM, epsilon = 1e-08)
 }
 \arguments{
-\item{nu}{Positive scalar. Degrees of freedom.}
+\item{nu}{Positive finite degrees of freedom. Density evaluation allows
+any positive value; \code{\link[=mv_fit]{mv_fit()}} requires a value greater than two.}
 
-\item{X}{Numeric array with dimensions \eqn{p \times q \times n}.}
+\item{X}{Numeric \code{p} by \code{q} by \code{n} array. Contains complete, finite observations.}
 
-\item{muM}{Location matrix of dimension \eqn{p \times q}.}
+\item{muM}{Finite numeric \code{p} by \code{q} location matrix.}
 
-\item{AM}{Skewness matrix of dimension \eqn{p \times q}.}
+\item{AM}{Finite numeric \code{p} by \code{q} latent-effect matrix.}
 
-\item{SigmaM}{Row scale matrix of dimension \eqn{p \times p}.}
+\item{SigmaM, PsiM}{Symmetric positive-definite \code{p} by \code{p} and \code{q} by \code{q}
+scale matrices, respectively.}
 
-\item{PsiM}{Column scale matrix of dimension \eqn{q \times q}.}
-
-\item{epsilon}{Numerical tolerance for positive-definiteness corrections.}
+\item{epsilon}{Positive numerical stabilization tolerance; default \code{1e-8}.}
 }
 \value{
-A finite numeric scalar containing the total log-likelihood.
+Numeric scalar: the total log-likelihood, not the average.
 }
 \description{
-Computes the log-likelihood for complete matrix-variate skew-\eqn{t} data.
-The MVST construction extends the skew-normal matrix model with a Gamma
-scale mixture, so that \code{A} controls asymmetry while \code{nu} controls tail
-weight. Each \code{p} by \code{q} observation in \code{X} is vectorized, using the
-Kronecker row and column scale structure implied by \code{SigmaM} and \code{PsiM}, and
-evaluated by \code{\link[=dmvst]{dmvst()}}.
+Evaluate supplied parameters by summing contributions from the X sample.
+This function does not estimate parameters; use \code{\link[=mv_fit]{mv_fit()}} for estimation.
+}
+\details{
+Complete-data evaluation only; missing observations are not
+integrated out. Numerical probability or density evaluation can underflow
+in extreme parameter settings; finiteness is not guaranteed.
 }
 \examples{
-x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
+x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+M <- matrix(0, 2, 2)
+A <- matrix(.2, 2, 2)
 loglik_mvst(
-  nu = 5, X = x, muM = matrix(0, 3, 4),
-  AM = A, SigmaM = diag(3), PsiM = diag(4)
+  nu = 5, X = x, muM = M, AM = A, 
+  SigmaM = diag(2), PsiM = diag(2)
 )
 }
 \seealso{
-Other MVCens likelihood functions:
-\code{\link[=loglik_mvn]{loglik_mvn()}},
-\code{\link[=loglik_mvnc]{loglik_mvnc()}},
-\code{\link[=loglik_mvren]{loglik_mvren()}},
-\code{\link[=loglik_mvrsn]{loglik_mvrsn()}},
-\code{\link[=loglik_mvsn]{loglik_mvsn()}},
-\code{\link[=loglik_mvsnc]{loglik_mvsnc()}}
+\code{\link[=mv_fit]{mv_fit()}}, \code{\link[=dmvst]{dmvst()}}
 }
-\concept{MVCens likelihood functions}

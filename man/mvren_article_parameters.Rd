@@ -13,8 +13,8 @@ is applied to \code{Sigma} so that the Kronecker-product covariance
 structure remains unchanged. The default is \code{TRUE}.}
 }
 \value{
-A list containing the matrices \code{M}, \code{A}, \code{Sigma},
-and \code{Psi}, together with the exponential-rate vector \code{lambda}.
+A list with \code{M} and \code{A} (\code{3} by \code{4}), \code{Sigma} (\code{3} by \code{3}),
+\code{Psi} (\code{4} by \code{4}), and unit-rate \code{lambda} (length \code{3}).
 }
 \description{
 Constructs a predefined collection of \code{3} by \code{4} parameters for the MVREN
@@ -37,7 +37,6 @@ det(pars$Psi)
 \seealso{
 Other MVCens MVREN functions:
 \code{\link[=dmvren]{dmvren()}},
-\code{\link[=loglik_mvren]{loglik_mvren()}},
 \code{\link[=mvren_covariances]{mvren_covariances()}},
 \code{\link[=mvren_mean]{mvren_mean()}}
 }

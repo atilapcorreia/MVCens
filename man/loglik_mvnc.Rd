@@ -2,55 +2,52 @@
 % Please edit documentation in R/kernels_mvn_mvnc.R
 \name{loglik_mvnc}
 \alias{loglik_mvnc}
-\title{Censored matrix-variate normal log-likelihood}
+\title{Total log-likelihood for the censored matrix-variate normal model}
 \usage{
 loglik_mvnc(cc, LS, samples, M, Sigma, Psi, epsilon = 1e-08)
 }
 \arguments{
-\item{cc}{Censoring indicator array with the same dimensions as \code{samples}.
-Entries equal to \code{1} indicate censored or missing values; entries equal to
-\code{0} indicate observed values.}
+\item{cc}{Binary array with the same dimensions as \code{samples}: \code{0} for
+observed and \code{1} for censored or missing entries.}
 
-\item{LS}{Array of upper censoring limits with the same dimensions as
-\code{samples}. Censored entries must satisfy \code{samples <= LS}.}
+\item{LS}{Upper interval limits with the same dimensions as \code{samples}.
+At entries with \code{cc = 1}, lower limits must not exceed upper limits.
+Use \code{-Inf} and \code{Inf} for missing entries; see \code{\link[=mv_fit]{mv_fit()}}.}
 
-\item{samples}{Numeric array with dimensions \eqn{p \times q \times n}.}
+\item{samples}{Numeric \code{p} by \code{q} by \code{n} array. Censored entries contain
+lower interval limits; observed entries must be finite. No \code{NA} values.}
 
-\item{M}{Location matrix of dimension \eqn{p \times q}.}
+\item{M}{Finite numeric \code{p} by \code{q} location matrix.}
 
-\item{Sigma}{Row covariance matrix of dimension \eqn{p \times p}.}
+\item{Sigma, Psi}{Symmetric positive-definite \code{p} by \code{p} and \code{q} by \code{q}
+Gaussian covariance matrices, respectively.}
 
-\item{Psi}{Column covariance matrix of dimension \eqn{q \times q}.}
-
-\item{epsilon}{Positive tolerance used for numerical stabilization.}
+\item{epsilon}{Positive numerical stabilization tolerance; default \code{1e-8}.}
 }
 \value{
-A finite numeric scalar containing the censored-data log-likelihood.
+Numeric scalar: the total log-likelihood, not the average.
 }
 \description{
-Computes the observed-data log-likelihood for censored and/or missing
-matrix-variate normal data, following the matrix-normal censored-data
-formulation based on truncated moments. Fully observed matrices are evaluated
-through the matrix-normal density. Fully censored matrices are evaluated
-through the matrix-normal probability, and partially censored matrices are
-handled by conditioning on the observed entries.
+Evaluate supplied parameters by summing contributions from the samples sample.
+This function does not estimate parameters; use \code{\link[=mv_fit]{mv_fit()}} for estimation.
+}
+\details{
+Each slice contributes a density for its observed entries and
+an interval probability for its censored entries, conditional on what is
+observed. Infinite intervals represent missing values.
 }
 \examples{
-M <- matrix(0, 3, 4)
-x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-cc <- array(0, dim = dim(x))
-cc[1, 1, 2] <- 1
-limits <- array(Inf, dim = dim(x))
-limits[1, 1, 2] <- 1.2
-loglik_mvnc(cc, limits, x, M, diag(3), diag(4))
+x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+M <- matrix(0, 2, 2)
+cc <- array(0, dim(x))
+cc[1, 1, 1] <- 1
+upper <- x
+upper[1, 1, 1] <- x[1, 1, 1] + .5
+loglik_mvnc(
+  cc = cc, LS = upper, samples = x, M = M,
+  Sigma = diag(2), Psi = diag(2)
+)
 }
 \seealso{
-Other MVCens likelihood functions:
-\code{\link[=loglik_mvn]{loglik_mvn()}},
-\code{\link[=loglik_mvren]{loglik_mvren()}},
-\code{\link[=loglik_mvrsn]{loglik_mvrsn()}},
-\code{\link[=loglik_mvsn]{loglik_mvsn()}},
-\code{\link[=loglik_mvsnc]{loglik_mvsnc()}},
-\code{\link[=loglik_mvst]{loglik_mvst()}}
+\code{\link[=mv_fit]{mv_fit()}}
 }
-\concept{MVCens likelihood functions}

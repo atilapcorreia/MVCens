@@ -175,11 +175,15 @@ prob_opt <- function(lower = rep(-Inf, ncol(sigma)),
 #'
 #' @return A numeric scalar containing the density evaluated at \code{y}.
 #'
+#' @details This is a vector density, not a sample-array interface. For a
+#'   matrix observation, stack columns with `as.vector()` and use
+#'   `kronecker(Psi, Sigma)` for the Gaussian covariance. Numerical
+#'   stabilization can modify nearly singular covariance inputs.
+#' @seealso [loglik_mvsn()], [mv_random()]
 #' @examples
 #' Y <- matrix(seq(-0.2, 0.9, length.out = 12), 3, 4)
 #' A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
 #' dmvsn(as.vector(Y), mu = rep(0, 12), Sigma = diag(12), lambda = as.vector(A))
-#' @family MVCens density functions
 #' @name dmvsn
 #' @aliases dmvsn
 #' @export
@@ -216,32 +220,33 @@ dmvsn <- function(y, mu, Sigma, lambda, epsilon = 1e-8) {
   2 * mvtnorm::dmvnorm(x = y, mean = mu, sigma = SigmaM) * stats::pnorm(arg)
 }
 
-#' Matrix-variate skew-normal log-likelihood
+#' Total log-likelihood for the matrix-variate skew-normal model
 #'
-#' Computes the total log-likelihood for complete matrix-variate skew-normal
-#' data. The model uses the stochastic representation `X = M + W A + V`, where
-#' `W` is a positive half-normal latent variable and `V` is matrix-normal noise
-#' with separable row and column covariance. Each `p` by `q` observation is
-#' vectorized and evaluated through the corresponding multivariate
-#' skew-normal density with Kronecker covariance structure.
+#' Evaluate supplied parameters by summing contributions from the X sample.
+#' This function does not estimate parameters; use [mv_fit()] for estimation.
 #'
-#' @param X Numeric array with dimensions \eqn{p \times q \times n}.
-#' @param muM Location matrix of dimension \eqn{p \times q}.
-#' @param AM Skewness matrix of dimension \eqn{p \times q}.
-#' @param SigmaM Row covariance matrix of dimension \eqn{p \times p}.
-#' @param PsiM Column covariance matrix of dimension \eqn{q \times q}.
-#' @param epsilon Numerical tolerance for covariance regularization.
+#' @param X Numeric `p` by `q` by `n` array. Contains complete, finite observations.
+#' @param muM Finite numeric `p` by `q` location matrix.
+#' @param SigmaM,PsiM Symmetric positive-definite `p` by `p` and `q` by `q`
+#'   Gaussian covariance matrices, respectively.
+#' @param AM Finite numeric `p` by `q` latent-effect matrix.
+#' @param epsilon Positive numerical stabilization tolerance; default `1e-8`.
 #'
-#' @return A finite numeric scalar containing the total log-likelihood.
+#' @return Numeric scalar: the total log-likelihood, not the average.
+#'
+#' @details Complete-data evaluation only; missing observations are not
+#'   integrated out. Numerical probability or density evaluation can underflow
+#'   in extreme parameter settings; finiteness is not guaranteed.
 #'
 #' @examples
-#' x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-#' A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
+#' x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+#' M <- matrix(0, 2, 2)
+#' A <- matrix(.2, 2, 2)
 #' loglik_mvsn(
-#'   x, muM = matrix(0, 3, 4), AM = A,
-#'   SigmaM = diag(3), PsiM = diag(4)
+#'   X = x, muM = M, AM = A, 
+#'   SigmaM = diag(2), PsiM = diag(2)
 #' )
-#' @family MVCens likelihood functions
+#' @seealso [mv_fit()], [dmvsn()]
 #' @export
 loglik_mvsn <- function(X, muM, AM, SigmaM, PsiM, epsilon = 1e-8) {
 
@@ -275,42 +280,43 @@ loglik_mvsn <- function(X, muM, AM, SigmaM, PsiM, epsilon = 1e-8) {
   suma1
 }
 
-#' Censored matrix-variate skew-normal log-likelihood
+#' Total log-likelihood for the censored matrix-variate skew-normal model
 #'
-#' Computes the observed-data log-likelihood for censored and/or missing
-#' matrix-variate skew-normal data. The model extends the censored
-#' matrix-normal likelihood by adding the half-normal latent skewness variable
-#' used in the MVSN representation. Fully observed observations are evaluated
-#' by the extended skew-normal density, fully censored observations by the
-#' corresponding probability, and partially censored observations by conditional
-#' decomposition.
+#' Evaluate supplied parameters by summing contributions from the X sample.
+#' This function does not estimate parameters; use [mv_fit()] for estimation.
 #'
-#' @param cc Censoring indicator array with the same dimensions as `X`.
-#'   Entries equal to `1` indicate censored or missing values; entries equal to
-#'   `0` indicate observed values.
-#' @param LS Array of upper censoring limits with the same dimensions as `X`.
-#'   Censored entries must satisfy `X <= LS`.
-#' @param X Numeric array with dimensions \eqn{p \times q \times n}.
-#' @param muM Location matrix of dimension \eqn{p \times q}.
-#' @param SigmaM Row covariance matrix of dimension \eqn{p \times p}.
-#' @param PsiM Column covariance matrix of dimension \eqn{q \times q}.
-#' @param lambdaM Skewness matrix of dimension \eqn{p \times q}.
-#' @param epsilon Numerical tolerance for covariance regularization.
+#' @param X Numeric `p` by `q` by `n` array. Censored entries contain
+#'   lower interval limits; observed entries must be finite. No `NA` values.
+#' @param muM Finite numeric `p` by `q` location matrix.
+#' @param SigmaM,PsiM Symmetric positive-definite `p` by `p` and `q` by `q`
+#'   Gaussian covariance matrices, respectively.
+#' @param lambdaM Finite numeric `p` by `q` latent-effect matrix.
+#' @param cc Binary array with the same dimensions as `X`: `0` for
+#'   observed and `1` for censored or missing entries.
+#' @param LS Upper interval limits with the same dimensions as `X`.
+#'   At entries with `cc = 1`, lower limits must not exceed upper limits.
+#'   Use `-Inf` and `Inf` for missing entries; see [mv_fit()].
+#' @param epsilon Positive numerical stabilization tolerance; default `1e-8`.
 #'
-#' @return A finite numeric scalar containing the observed-data log-likelihood.
+#' @return Numeric scalar: the total log-likelihood, not the average.
+#'
+#' @details Each slice contributes a density for its observed entries and
+#'   an interval probability for its censored entries, conditional on what is
+#'   observed. Infinite intervals represent missing values.
 #'
 #' @examples
-#' x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-#' cc <- array(0, dim = dim(x))
-#' cc[1, 1, 2] <- 1
-#' limits <- array(Inf, dim = dim(x))
-#' limits[1, 1, 2] <- 1.2
-#' A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
+#' x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+#' M <- matrix(0, 2, 2)
+#' A <- matrix(.2, 2, 2)
+#' cc <- array(0, dim(x))
+#' cc[1, 1, 1] <- 1
+#' upper <- x
+#' upper[1, 1, 1] <- x[1, 1, 1] + .5
 #' loglik_mvsnc(
-#'   cc, limits, x, muM = matrix(0, 3, 4), SigmaM = diag(3),
-#'   PsiM = diag(4), lambdaM = A
+#'   cc = cc, LS = upper, X = x, muM = M,
+#'   SigmaM = diag(2), PsiM = diag(2), lambdaM = A
 #' )
-#' @family MVCens likelihood functions
+#' @seealso [mv_fit()]
 #' @export
 loglik_mvsnc <- function(cc, LS, X, muM, SigmaM, PsiM, lambdaM, epsilon = 1e-8) {
   if (length(dim(X)) != 3L) {
@@ -460,6 +466,7 @@ loglik_mvsnc <- function(cc, LS, X, muM, SigmaM, PsiM, lambdaM, epsilon = 1e-8) 
 #' }
 #'
 #' @keywords internal
+#' @noRd
 mvsn_ecm <- function(X, precision = 1e-8, max_iter = 50, epsilon = 1e-8) {
   validate_mvn_input(X)
 
@@ -480,10 +487,10 @@ mvsn_ecm <- function(X, precision = 1e-8, max_iter = 50, epsilon = 1e-8) {
     count <- count + 1L
 
     suma00 <- 0
+    sumaw <- 0
     suma0 <- matrix(0, p, q)
-    suma1 <- matrix(0, p, q)
-    suma2 <- matrix(0, q, q)
-    suma3 <- matrix(0, p, p)
+    sumawy <- matrix(0, p, q)
+    residual_cholesky <- vector("list", n)
 
     mu1 <- matrix_vectorize(mu)
     A1 <- matrix_vectorize(A)
@@ -505,72 +512,43 @@ mvsn_ecm <- function(X, precision = 1e-8, max_iter = 50, epsilon = 1e-8) {
 
       suma00 <- suma00 + t2
       suma0 <- suma0 + (matrix(y1, p, q) - t1 * A)
-      suma1 <- suma1 + t1 * (matrix(y1, p, q) - mu)
-    }
+      sumaw <- sumaw + t1
+      sumawy <- sumawy + t1 * matrix(y1, p, q)
 
-    mu <- suma0 / n
-    mu1 <- matrix_vectorize(mu)
+      resid <- matrix(y1 - mu1 - t1 * A1, ncol = 1)
+      omega1 <- tcrossprod(resid) + (t2 - t1^2) * (A1 %*% t(A1))
+      omega <- make_posdef(as.matrix(Matrix::nearPD((omega1 + t(omega1)) / 2)$mat), epsilon = epsilon)
+      residual_cholesky[[j]] <- t(chol(omega))
+    }
 
     if (abs(suma00) <= epsilon) {
       stop("Atualizacao de 'A' falhou: denominador numericamente nulo.")
     }
 
-    A <- suma1 / as.numeric(suma00)
-    A1 <- matrix_vectorize(A)
-
-    Vari_inv <- solve_sym_pd(Vari, epsilon = epsilon)
-
-    for (j in seq_len(n)) {
-      y1 <- matrix_vectorize(X[, , j])
-
-      Mtij2 <- as.numeric(1 / (1 + t(A1) %*% Vari_inv %*% A1))
-      Mtij2 <- max(Mtij2, epsilon)
-      Mtij <- sqrt(Mtij2)
-
-      mutij <- as.numeric(Mtij2 * t(A1) %*% Vari_inv %*% (y1 - mu1))
-      dj <- mutij / Mtij
-
-      E <- invmills(dj)
-      t1 <- as.numeric(mutij + Mtij * E)
-      t2 <- as.numeric(mutij^2 + Mtij2 + Mtij * mutij * E)
-
-      resid <- matrix(y1 - mu1 - t1 * A1, ncol = 1)
-      omega1 <- tcrossprod(resid) + (t2 - t1^2) * (A1 %*% t(A1))
-      omega <- make_posdef(as.matrix(Matrix::nearPD((omega1 + t(omega1)) / 2)$mat), epsilon = epsilon)
-
-      L1 <- t(chol(omega))
-      aux <- somaL3(L1, Sigma, Psi, epsilon = epsilon)
-      suma2 <- suma2 + aux$sPsi
+    # CM-step 1: update Sigma, then Psi with the newly updated Sigma.
+    Psi_inv_old <- solve_sym_pd(Psi, epsilon = epsilon)
+    Sigma_new <- matrix(0, p, p)
+    for (L1 in residual_cholesky) {
+      for (j in seq_len(p * q)) {
+        Bij <- matrix(L1[, j], nrow = p, ncol = q)
+        Sigma_new <- Sigma_new + Bij %*% Psi_inv_old %*% t(Bij)
+      }
     }
+    Sigma <- make_posdef(Sigma_new / (n * q), epsilon = epsilon)
 
-    Psi <- normalize_cov_constraint(suma2, epsilon = epsilon)
-    Vari <- kronecker(Psi, Sigma)
-    Vari_inv <- solve_sym_pd(Vari, epsilon = epsilon)
-
-    for (j in seq_len(n)) {
-      y1 <- matrix_vectorize(X[, , j])
-
-      Mtij2 <- as.numeric(1 / (1 + t(A1) %*% Vari_inv %*% A1))
-      Mtij2 <- max(Mtij2, epsilon)
-      Mtij <- sqrt(Mtij2)
-
-      mutij <- as.numeric(Mtij2 * t(A1) %*% Vari_inv %*% (y1 - mu1))
-      dj <- mutij / Mtij
-
-      E <- invmills(dj)
-      t1 <- as.numeric(mutij + Mtij * E)
-      t2 <- as.numeric(mutij^2 + Mtij2 + Mtij * mutij * E)
-
-      resid <- matrix(y1 - mu1 - t1 * A1, ncol = 1)
-      omega1 <- tcrossprod(resid) + (t2 - t1^2) * (A1 %*% t(A1))
-      omega <- make_posdef(as.matrix(Matrix::nearPD((omega1 + t(omega1)) / 2)$mat), epsilon = epsilon)
-
-      L1 <- t(chol(omega))
-      aux <- somaL3(L1, Sigma, Psi, epsilon = epsilon)
-      suma3 <- suma3 + aux$sSigma
+    Sigma_inv_new <- solve_sym_pd(Sigma, epsilon = epsilon)
+    Psi_new <- matrix(0, q, q)
+    for (L1 in residual_cholesky) {
+      for (j in seq_len(p * q)) {
+        Bij <- matrix(L1[, j], nrow = p, ncol = q)
+        Psi_new <- Psi_new + t(Bij) %*% Sigma_inv_new %*% Bij
+      }
     }
+    Psi <- normalize_cov_constraint(Psi_new / (n * p), epsilon = epsilon)
 
-    Sigma <- make_posdef(suma3 / (q * n), epsilon = epsilon)
+    # CM-step 2: M uses A^(k); CM-step 3: A uses M^(k+1).
+    mu <- suma0 / n
+    A <- (sumawy - sumaw * mu) / as.numeric(suma00)
     Vari <- kronecker(Psi, Sigma)
 
     loglik[count] <- loglik_mvsn(X, mu, A, Sigma, Psi, epsilon = epsilon)
@@ -645,6 +623,7 @@ mvsn_ecm <- function(X, precision = 1e-8, max_iter = 50, epsilon = 1e-8) {
 #' }
 #'
 #' @keywords internal
+#' @noRd
 mvsnc_ecm <- function(X, cc, LS, precision = 1e-6, max_iter = 50, epsilon = 1e-8) {
 
   validate_mvnc_input(X, cc, LS)
@@ -689,10 +668,10 @@ mvsnc_ecm <- function(X, cc, LS, precision = 1e-6, max_iter = 50, epsilon = 1e-8
     count <- count + 1L
 
     sumaw2 <- 0
+    sumaw <- 0
     suma0 <- matrix(0, p, q)
-    suma1 <- matrix(0, p, q)
-    suma2 <- matrix(0, q, q)
-    suma3 <- matrix(0, p, p)
+    sumawy <- matrix(0, p, q)
+    residual_cholesky <- vector("list", n)
 
     SSj <- sqrtm(Sigma, epsilon = epsilon)
     iSSj <- solve(SSj, diag(nrow(SSj)))
@@ -890,7 +869,8 @@ mvsnc_ecm <- function(X, cc, LS, precision = 1e-6, max_iter = 50, epsilon = 1e-8
       }
 
       suma0 <- suma0 + matrix(y.hat, p, q) - t1.hat * DeltaM
-      suma1 <- suma1 + matrix(ty.hat, p, q) - t1.hat * muM
+      sumaw <- sumaw + t1.hat
+      sumawy <- sumawy + matrix(ty.hat, p, q)
       sumaw2 <- sumaw2 + t2.hat
 
       omega1 <- yy.hat -
@@ -906,22 +886,44 @@ mvsnc_ecm <- function(X, cc, LS, precision = 1e-6, max_iter = 50, epsilon = 1e-8
       omega <- as.matrix(Matrix::nearPD((omega1 + t(omega1)) / 2)$mat)
       omega <- make_posdef(omega, epsilon = epsilon)
 
-      L1 <- t(chol(omega))
-      aux <- somaL3(L1, SigmaM, PsiM, epsilon = epsilon)
-
-      suma2 <- suma2 + aux$sPsi
-      suma3 <- suma3 + aux$sSigma
+      # The paper's CM-step first updates Sigma using the current Psi,
+      # then updates Psi using that new Sigma.  Keep each Cholesky factor
+      # from the E-step so that both covariance updates use the same
+      # conditional second moment Delta_i.
+      residual_cholesky[[j]] <- t(chol(omega))
     }
-
-    muM <- suma0 / n
 
     if (abs(sumaw2) <= epsilon) {
       stop("Atualizacao de 'DeltaM' falhou: denominador numericamente nulo.")
     }
 
-    DeltaM <- suma1 / sumaw2
-    SigmaM <- make_posdef(suma3 / (q * n), epsilon = epsilon)
-    PsiM <- normalize_cov_constraint(suma2, epsilon = epsilon)
+    # CM-step 1: covariance updates, in the order of equations (12)-(13)
+    # of the article.  In particular, Psi uses Sigma_new, not Sigma_old.
+    Psi_inv_old <- solve_sym_pd(PsiM, epsilon = epsilon)
+    Sigma_new <- matrix(0, p, p)
+    for (L1 in residual_cholesky) {
+      for (j in seq_len(p * q)) {
+        Bij <- matrix(L1[, j], nrow = p, ncol = q)
+        Sigma_new <- Sigma_new + Bij %*% Psi_inv_old %*% t(Bij)
+      }
+    }
+    SigmaM <- make_posdef(Sigma_new / (n * q), epsilon = epsilon)
+
+    Sigma_inv_new <- solve_sym_pd(SigmaM, epsilon = epsilon)
+    Psi_new <- matrix(0, q, q)
+    for (L1 in residual_cholesky) {
+      for (j in seq_len(p * q)) {
+        Bij <- matrix(L1[, j], nrow = p, ncol = q)
+        Psi_new <- Psi_new + t(Bij) %*% Sigma_inv_new %*% Bij
+      }
+    }
+    PsiM <- normalize_cov_constraint(Psi_new / (n * p), epsilon = epsilon)
+
+    # CM-step 2: update M with A^(k), as in equation (14) of the article.
+    muM <- suma0 / n
+
+    # CM-step 3: update A with the newly updated M, as in equation (15).
+    DeltaM <- (sumawy - sumaw * muM) / sumaw2
 
     Gamma <- kronecker(PsiM, SigmaM)
     Delta <- matrix(matrix_vectorize(DeltaM), p * q, 1)

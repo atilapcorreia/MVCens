@@ -33,6 +33,11 @@ an independent half-normal skewing variable to each row, allowing
 heterogeneous row-level asymmetry while retaining separable matrix-normal row
 and column covariance components.
 }
+\details{
+Evaluates one complete matrix only. For a sample array, use
+\code{\link[=loglik_mvrsn]{loglik_mvrsn()}}. \code{Sigma} and \code{Psi} describe the Gaussian component;
+\code{\link[=mvrsn_covariances]{mvrsn_covariances()}} includes variability from the latent row effects.
+}
 \examples{
 X <- matrix(seq(-0.2, 0.9, length.out = 12), 3, 4)
 M <- matrix(0, 3, 4)
@@ -43,16 +48,9 @@ dmvrsn(
 )
 }
 \seealso{
-Other MVCens density functions:
-\code{\link[=dmvren]{dmvren()}},
-\code{\link[=dmvsn]{dmvsn()}},
-\code{\link[=dmvst]{dmvst()}}
-
 Other MVCens MVRSN functions:
-\code{\link[=loglik_mvrsn]{loglik_mvrsn()}},
 \code{\link[=mvrsn_article_parameters]{mvrsn_article_parameters()}},
 \code{\link[=mvrsn_covariances]{mvrsn_covariances()}},
 \code{\link[=mvrsn_mean]{mvrsn_mean()}}
 }
 \concept{MVCens MVRSN functions}
-\concept{MVCens density functions}

@@ -386,26 +386,30 @@ get_censored_sample_stats <- function(samples, cc, LS, mu, Vari, j, epsilon = 1e
   )
 }
 
-#' Matrix-variate normal log-likelihood
+#' Total log-likelihood for the matrix-variate normal model
 #'
-#' Computes the total observed-data log-likelihood under the matrix-variate
-#' normal distribution for complete matrix-valued observations. Each `p` by
-#' `q` slice in `samples` is evaluated using the location matrix `M`, row
-#' covariance `Sigma`, and column covariance `Psi`; the individual log-density
-#' contributions are summed.
+#' Evaluate supplied parameters by summing contributions from the samples sample.
+#' This function does not estimate parameters; use [mv_fit()] for estimation.
 #'
-#' @param samples Numeric array with dimensions \eqn{p \times q \times n}.
-#' @param M Location matrix of dimension \eqn{p \times q}.
-#' @param Sigma Row covariance matrix of dimension \eqn{p \times p}.
-#' @param Psi Column covariance matrix of dimension \eqn{q \times q}.
+#' @param samples Numeric `p` by `q` by `n` array. Contains complete, finite observations.
+#' @param M Finite numeric `p` by `q` location matrix.
+#' @param Sigma,Psi Symmetric positive-definite `p` by `p` and `q` by `q`
+#'   Gaussian covariance matrices, respectively.
 #'
-#' @return A finite numeric scalar containing the total log-likelihood.
+#' @return Numeric scalar: the total log-likelihood, not the average.
+#'
+#' @details Complete-data evaluation only; missing observations are not
+#'   integrated out. Numerical probability or density evaluation can underflow
+#'   in extreme parameter settings; finiteness is not guaranteed.
 #'
 #' @examples
-#' M <- matrix(0, 3, 4)
-#' x <- array(seq(-0.2, 0.9, length.out = 12), dim = c(3, 4, 1))
-#' loglik_mvn(x, M = M, Sigma = diag(3), Psi = diag(4))
-#' @family MVCens likelihood functions
+#' x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+#' M <- matrix(0, 2, 2)
+#' loglik_mvn(
+#'   samples = x, M = M, 
+#'   Sigma = diag(2), Psi = diag(2)
+#' )
+#' @seealso [mv_fit()]
 #' @export
 loglik_mvn <- function(samples, M, Sigma, Psi) {
 
@@ -428,37 +432,41 @@ loglik_mvn <- function(samples, M, Sigma, Psi) {
 
 }
 
-#' Censored matrix-variate normal log-likelihood
+#' Total log-likelihood for the censored matrix-variate normal model
 #'
-#' Computes the observed-data log-likelihood for censored and/or missing
-#' matrix-variate normal data, following the matrix-normal censored-data
-#' formulation based on truncated moments. Fully observed matrices are evaluated
-#' through the matrix-normal density. Fully censored matrices are evaluated
-#' through the matrix-normal probability, and partially censored matrices are
-#' handled by conditioning on the observed entries.
+#' Evaluate supplied parameters by summing contributions from the samples sample.
+#' This function does not estimate parameters; use [mv_fit()] for estimation.
 #'
-#' @param cc Censoring indicator array with the same dimensions as `samples`.
-#'   Entries equal to `1` indicate censored or missing values; entries equal to
-#'   `0` indicate observed values.
-#' @param LS Array of upper censoring limits with the same dimensions as
-#'   `samples`. Censored entries must satisfy `samples <= LS`.
-#' @param samples Numeric array with dimensions \eqn{p \times q \times n}.
-#' @param M Location matrix of dimension \eqn{p \times q}.
-#' @param Sigma Row covariance matrix of dimension \eqn{p \times p}.
-#' @param Psi Column covariance matrix of dimension \eqn{q \times q}.
-#' @param epsilon Positive tolerance used for numerical stabilization.
+#' @param samples Numeric `p` by `q` by `n` array. Censored entries contain
+#'   lower interval limits; observed entries must be finite. No `NA` values.
+#' @param M Finite numeric `p` by `q` location matrix.
+#' @param Sigma,Psi Symmetric positive-definite `p` by `p` and `q` by `q`
+#'   Gaussian covariance matrices, respectively.
+#' @param cc Binary array with the same dimensions as `samples`: `0` for
+#'   observed and `1` for censored or missing entries.
+#' @param LS Upper interval limits with the same dimensions as `samples`.
+#'   At entries with `cc = 1`, lower limits must not exceed upper limits.
+#'   Use `-Inf` and `Inf` for missing entries; see [mv_fit()].
+#' @param epsilon Positive numerical stabilization tolerance; default `1e-8`.
 #'
-#' @return A finite numeric scalar containing the censored-data log-likelihood.
+#' @return Numeric scalar: the total log-likelihood, not the average.
+#'
+#' @details Each slice contributes a density for its observed entries and
+#'   an interval probability for its censored entries, conditional on what is
+#'   observed. Infinite intervals represent missing values.
 #'
 #' @examples
-#' M <- matrix(0, 3, 4)
-#' x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-#' cc <- array(0, dim = dim(x))
-#' cc[1, 1, 2] <- 1
-#' limits <- array(Inf, dim = dim(x))
-#' limits[1, 1, 2] <- 1.2
-#' loglik_mvnc(cc, limits, x, M, diag(3), diag(4))
-#' @family MVCens likelihood functions
+#' x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+#' M <- matrix(0, 2, 2)
+#' cc <- array(0, dim(x))
+#' cc[1, 1, 1] <- 1
+#' upper <- x
+#' upper[1, 1, 1] <- x[1, 1, 1] + .5
+#' loglik_mvnc(
+#'   cc = cc, LS = upper, samples = x, M = M,
+#'   Sigma = diag(2), Psi = diag(2)
+#' )
+#' @seealso [mv_fit()]
 #' @export
 loglik_mvnc <- function(cc, LS, samples, M, Sigma, Psi, epsilon = 1e-8) {
 
@@ -614,6 +622,7 @@ somaL3 <- function(L1, Sigma, Psi, epsilon = 1e-8) {
 #' }
 #'
 #' @keywords internal
+#' @noRd
 mvnc_ecm <- function(samples, cc, LS, precision = 1e-6, max_iter = 50) {
 
   validate_mvnc_input(samples, cc, LS)
@@ -765,6 +774,7 @@ mvnc_ecm <- function(samples, cc, LS, precision = 1e-6, max_iter = 50) {
 #' }
 #'
 #' @keywords internal
+#' @noRd
 mvn_ecm <- function(samples, precision = 1e-6, max_iter = 50) {
 
   validate_mvn_input(samples)

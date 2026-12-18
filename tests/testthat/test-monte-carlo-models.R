@@ -9,6 +9,7 @@ test_that("generic Monte Carlo engine covers every estimable model", {
     MVST = list(truth = small_truth(skew = TRUE, nu = 4),
                  extra = list(get.nu = FALSE)),
     MVRSN = list(truth = skew, extra = list()),
+    MVHSN = list(truth = skew, extra = list()),
     MVREN = list(truth = c(skew, list(lambda = c(1, 1))),
                  extra = list())
   )

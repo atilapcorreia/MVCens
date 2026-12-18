@@ -66,6 +66,7 @@ mvcens_model_specs <- function() {
     MVSNC = mvcens_spec_mvsnc(),
     MVST = mvcens_spec_mvst(),
     MVRSN = mvcens_spec_mvrsn(),
+    MVHSN = mvcens_spec_mvhsn(),
     MVREN = mvcens_spec_mvren(),
     MVNIG = mvcens_spec_mvnig(),
     MVVG = mvcens_spec_mvvg()
@@ -135,6 +136,15 @@ run_ecm_model <- function(spec, X, cc = NULL, LS = NULL,
     add_if_supplied("verbose", verbose)
     add_if_supplied("eig_floor", eig_floor)
     add_if_supplied("monotone_tol", monotone_tol)
+  }
+
+  if (identical(spec$name, "MVHSN")) {
+    add_if_supplied("M_init", M_init)
+    add_if_supplied("A_init", A_init)
+    add_if_supplied("Sigma_init", Sigma_init)
+    add_if_supplied("Psi_init", Psi_init)
+    add_if_supplied("verbose", verbose)
+    add_if_supplied("progress_callback", progress_callback)
   }
 
   if (identical(spec$name, "MVREN")) {

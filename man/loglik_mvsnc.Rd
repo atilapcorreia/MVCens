@@ -2,61 +2,55 @@
 % Please edit documentation in R/kernels_mvsn_mvsnc.R
 \name{loglik_mvsnc}
 \alias{loglik_mvsnc}
-\title{Censored matrix-variate skew-normal log-likelihood}
+\title{Total log-likelihood for the censored matrix-variate skew-normal model}
 \usage{
 loglik_mvsnc(cc, LS, X, muM, SigmaM, PsiM, lambdaM, epsilon = 1e-08)
 }
 \arguments{
-\item{cc}{Censoring indicator array with the same dimensions as \code{X}.
-Entries equal to \code{1} indicate censored or missing values; entries equal to
-\code{0} indicate observed values.}
+\item{cc}{Binary array with the same dimensions as \code{X}: \code{0} for
+observed and \code{1} for censored or missing entries.}
 
-\item{LS}{Array of upper censoring limits with the same dimensions as \code{X}.
-Censored entries must satisfy \code{X <= LS}.}
+\item{LS}{Upper interval limits with the same dimensions as \code{X}.
+At entries with \code{cc = 1}, lower limits must not exceed upper limits.
+Use \code{-Inf} and \code{Inf} for missing entries; see \code{\link[=mv_fit]{mv_fit()}}.}
 
-\item{X}{Numeric array with dimensions \eqn{p \times q \times n}.}
+\item{X}{Numeric \code{p} by \code{q} by \code{n} array. Censored entries contain
+lower interval limits; observed entries must be finite. No \code{NA} values.}
 
-\item{muM}{Location matrix of dimension \eqn{p \times q}.}
+\item{muM}{Finite numeric \code{p} by \code{q} location matrix.}
 
-\item{SigmaM}{Row covariance matrix of dimension \eqn{p \times p}.}
+\item{SigmaM, PsiM}{Symmetric positive-definite \code{p} by \code{p} and \code{q} by \code{q}
+Gaussian covariance matrices, respectively.}
 
-\item{PsiM}{Column covariance matrix of dimension \eqn{q \times q}.}
+\item{lambdaM}{Finite numeric \code{p} by \code{q} latent-effect matrix.}
 
-\item{lambdaM}{Skewness matrix of dimension \eqn{p \times q}.}
-
-\item{epsilon}{Numerical tolerance for covariance regularization.}
+\item{epsilon}{Positive numerical stabilization tolerance; default \code{1e-8}.}
 }
 \value{
-A finite numeric scalar containing the observed-data log-likelihood.
+Numeric scalar: the total log-likelihood, not the average.
 }
 \description{
-Computes the observed-data log-likelihood for censored and/or missing
-matrix-variate skew-normal data. The model extends the censored
-matrix-normal likelihood by adding the half-normal latent skewness variable
-used in the MVSN representation. Fully observed observations are evaluated
-by the extended skew-normal density, fully censored observations by the
-corresponding probability, and partially censored observations by conditional
-decomposition.
+Evaluate supplied parameters by summing contributions from the X sample.
+This function does not estimate parameters; use \code{\link[=mv_fit]{mv_fit()}} for estimation.
+}
+\details{
+Each slice contributes a density for its observed entries and
+an interval probability for its censored entries, conditional on what is
+observed. Infinite intervals represent missing values.
 }
 \examples{
-x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-cc <- array(0, dim = dim(x))
-cc[1, 1, 2] <- 1
-limits <- array(Inf, dim = dim(x))
-limits[1, 1, 2] <- 1.2
-A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
+x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+M <- matrix(0, 2, 2)
+A <- matrix(.2, 2, 2)
+cc <- array(0, dim(x))
+cc[1, 1, 1] <- 1
+upper <- x
+upper[1, 1, 1] <- x[1, 1, 1] + .5
 loglik_mvsnc(
-  cc, limits, x, muM = matrix(0, 3, 4), SigmaM = diag(3),
-  PsiM = diag(4), lambdaM = A
+  cc = cc, LS = upper, X = x, muM = M,
+  SigmaM = diag(2), PsiM = diag(2), lambdaM = A
 )
 }
 \seealso{
-Other MVCens likelihood functions:
-\code{\link[=loglik_mvn]{loglik_mvn()}},
-\code{\link[=loglik_mvnc]{loglik_mvnc()}},
-\code{\link[=loglik_mvren]{loglik_mvren()}},
-\code{\link[=loglik_mvrsn]{loglik_mvrsn()}},
-\code{\link[=loglik_mvsn]{loglik_mvsn()}},
-\code{\link[=loglik_mvst]{loglik_mvst()}}
+\code{\link[=mv_fit]{mv_fit()}}
 }
-\concept{MVCens likelihood functions}

@@ -2,52 +2,41 @@
 % Please edit documentation in R/model_mvrsn.R
 \name{loglik_mvrsn}
 \alias{loglik_mvrsn}
-\title{Log-likelihood function of the MVRSN distribution}
+\title{Total log-likelihood for the matrix-variate row skew-normal model}
 \usage{
 loglik_mvrsn(X_array, M, A, Sigma, Psi)
 }
 \arguments{
-\item{X_array}{Numeric sample array with dimensions \code{p} by \code{q} by \code{n}.}
+\item{X_array}{Numeric \code{p} by \code{q} by \code{n} array. Contains complete, finite observations.}
 
-\item{M}{Numeric \code{p} by \code{q} location matrix.}
+\item{M}{Finite numeric \code{p} by \code{q} location matrix.}
 
-\item{A}{Numeric \code{p} by \code{q} skewness matrix.}
+\item{A}{Finite numeric \code{p} by \code{q} latent-effect matrix.}
 
-\item{Sigma}{Positive-definite \code{p} by \code{p} row covariance matrix.}
-
-\item{Psi}{Positive-definite \code{q} by \code{q} column covariance matrix.}
+\item{Sigma, Psi}{Symmetric positive-definite \code{p} by \code{p} and \code{q} by \code{q}
+Gaussian covariance matrices, respectively.}
 }
 \value{
-A finite numeric scalar containing the observed-data log-likelihood.
+Numeric scalar: the total log-likelihood, not the average.
 }
 \description{
-Sums the closed-form MVRSN log-density over a sample array with dimensions
-\code{p} by \code{q} by \code{n}. Each slice \code{X_array[, , i]} is treated as one
-matrix-valued observation with row-specific latent skewness.
+Evaluate supplied parameters by summing contributions from the X_array sample.
+This function does not estimate parameters; use \code{\link[=mv_fit]{mv_fit()}} for estimation.
+}
+\details{
+Complete-data evaluation only; missing observations are not
+integrated out. Numerical probability or density evaluation can underflow
+in extreme parameter settings; finiteness is not guaranteed.
 }
 \examples{
-x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-M <- matrix(0, 3, 4)
-A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
+x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+M <- matrix(0, 2, 2)
+A <- matrix(.2, 2, 2)
 loglik_mvrsn(
-  x, M = M, A = A,
-  Sigma = diag(3), Psi = diag(4)
+  X_array = x, M = M, A = A, 
+  Sigma = diag(2), Psi = diag(2)
 )
 }
 \seealso{
-Other MVCens likelihood functions:
-\code{\link[=loglik_mvn]{loglik_mvn()}},
-\code{\link[=loglik_mvnc]{loglik_mvnc()}},
-\code{\link[=loglik_mvren]{loglik_mvren()}},
-\code{\link[=loglik_mvsn]{loglik_mvsn()}},
-\code{\link[=loglik_mvsnc]{loglik_mvsnc()}},
-\code{\link[=loglik_mvst]{loglik_mvst()}}
-
-Other MVCens MVRSN functions:
-\code{\link[=dmvrsn]{dmvrsn()}},
-\code{\link[=mvrsn_article_parameters]{mvrsn_article_parameters()}},
-\code{\link[=mvrsn_covariances]{mvrsn_covariances()}},
-\code{\link[=mvrsn_mean]{mvrsn_mean()}}
+\code{\link[=mv_fit]{mv_fit()}}, \code{\link[=dmvrsn]{dmvrsn()}}
 }
-\concept{MVCens MVRSN functions}
-\concept{MVCens likelihood functions}

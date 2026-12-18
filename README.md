@@ -1,181 +1,203 @@
 # MVCens
 
-`MVCens` is an R package for simulation, likelihood-based estimation, density and log-likelihood evaluation, and reproducible Monte Carlo studies for matrix-variate statistical models. It emphasizes **censoring**, **missing values**, **asymmetry**, and **heavy-tailed behavior**.
+**Simulate, fit, and compare statistical models for matrix-valued data in R.**
 
-Matrix-valued observations arise in multivariate longitudinal studies, spatio-temporal data, environmental monitoring, and financial panels. `MVCens` retains their row-and-column structure and provides a common interface for generating, fitting, and evaluating several model families.
+MVCens preserves the row-and-column structure of observations, such as
+variables measured at several times or locations. It provides normal,
+asymmetric, and heavy-tailed models, including models for censored and
+missing entries.
+
+Three functions cover the main workflow:
+
+| Function | Purpose |
+|:---------|:--------|
+| `mv_random()` | Generate a sample from a selected model. |
+| `mv_fit()` | Estimate parameters using an EM-type algorithm. |
+| `mv_monte_carlo()` | Repeat generation and fitting to assess estimation performance. |
+
+This is a development package. Check the installed version with
+`packageVersion("MVCens")`.
 
 ## Installation
 
-Install the development version from GitHub:
+Extract `MVCens-main.zip` first. In R, set `package_dir` to the extracted
+folder containing `DESCRIPTION`, then install the local source and its
+required dependencies:
 
 ```r
-# install.packages("remotes")
-remotes::install_github("atilapcorreia/MVCens")
+package_dir <- "MVCens-main" # Relative to your current working directory.
+# Use "." instead if R is already running inside that folder.
+
+if (!requireNamespace("remotes", quietly = TRUE)) {
+  install.packages("remotes", repos = "https://cloud.r-project.org")
+}
+remotes::install_local(
+  package_dir, dependencies = NA, upgrade = "never",
+  repos = "https://cloud.r-project.org"
+)
 library(MVCens)
 ```
 
-## Quick start
+Internet access is needed to obtain missing dependencies. Source dependencies
+with compiled code may require a compiler toolchain. The dependency list is
+in [DESCRIPTION](DESCRIPTION). If all required dependencies are already
+installed, the package can also be installed with
+`install.packages(package_dir, repos = NULL, type = "source")`.
 
-The main workflow uses `mv_random()` to generate observations and `mv_fit()` to estimate model parameters. Samples are numeric arrays of dimensions `p x q x n`, where each `p x q` slice is one matrix-valued observation.
+## Data layout and notation
+
+A sample is a numeric array of dimensions **`p × q × n`**: `p` rows,
+`q` columns, and `n` observations. `X[, , i]` is the *i*th matrix observation.
+Keep the third dimension even for a single observation.
+
+| Parameter | Meaning | Dimensions |
+|:----------|:--------|:-----------|
+| `M` | Location | `p × q` |
+| `A` | Skewness or latent effect, where applicable | `p × q` |
+| `Sigma` | Gaussian row covariance or mixture scale | `p × p` |
+| `Psi` | Gaussian column covariance or mixture scale | `q × q` |
+
+`Sigma` and `Psi` must be symmetric and positive definite. In asymmetric or
+mixture models, `M` need not be the marginal mean, and the scale components
+need not give the full marginal covariance.
+
+## Generate and fit a sample
 
 ```r
 set.seed(123)
-p <- 2
-q <- 3
-n <- 50
+M <- matrix(0, 2, 2)
+Sigma <- diag(2)
+Psi <- diag(2)
 
-M <- matrix(0, p, q)
-Sigma <- diag(p)
-Psi <- diag(q)
+X <- mv_random("MVN", n = 40, M = M, Sigma = Sigma, Psi = Psi)
+dim(X) # 2 2 40
 
-X <- mv_random("MVN", n = n, M = M, Sigma = Sigma, Psi = Psi)
-dim(X)
-
-fit <- mv_fit("MVN", X = X)
+fit <- mv_fit("MVN", X = X, precision = 1e-6, max_iter = 500)
 fit$M
-fit$Sigma
-fit$Psi
+fit[c("loglik", "BIC", "iterations", "converged")]
 ```
 
-For censored or missing data, the generator supplies the observations, censoring indicators (`cc`), and censoring limits (`LS`) needed by the corresponding fit:
+Choose a model through the same `model` argument. For example, generate
+Hadamard skew-normal observations by adding an effect matrix:
+
+```r
+A <- matrix(.2, 2, 2)
+X_h <- mv_random("MVHSN", n = 40, M = M, A = A, Sigma = Sigma, Psi = Psi)
+# Fit with mv_fit("MVHSN", X = X_h).
+```
+
+Generation usually returns an array directly. Exceptions are censored-data
+models, `MVNIG`, and requests for latent output; see `?mv_random`.
+
+## Available models
+
+| Model | Distribution | Generate | Fit / Monte Carlo | Censored or missing entries |
+|:------|:-------------|:--------:|:-----------------:|:---------------------------|
+| `MVN` | Normal | Yes | Yes | No |
+| `MVNC` | Censored normal | Yes | Yes | Yes |
+| `MVSN` | Skew-normal | Yes | Yes | No |
+| `MVSNC` | Censored skew-normal | Yes | Yes | Yes |
+| `MVST` | Skew-t | Yes | Yes | No |
+| `MVRSN` | Row skew-normal | Yes | Yes | No |
+| `MVHSN` | Hadamard skew-normal | Yes | Yes | No |
+| `MVREN` | Row exponential-normal | Yes | Yes | No |
+| `MVNIG` | Normal-inverse Gaussian | Yes | No | Generation only |
+| `MVVG` | Variance-gamma | Yes | No | No |
+
+`MVREN` uses complete observations only. Its generation and fitting interfaces
+fix exponential rates to one. `MVST` generation requires `nu`; fitting
+requires degrees of freedom greater than two. Model-specific arguments and
+numerical controls are documented in the function help pages.
+
+## Censored and missing observations
+
+Use `MVNC` or `MVSNC` for fitting incomplete data. Their generators return
+three arrays of matching dimensions: `X.cens`, `cc`, and `LS`.
 
 ```r
 sim <- mv_random(
-  "MVNC", n = n, M = M, Sigma = Sigma, Psi = Psi,
-  cens = 0.15, Ind = 1
+  "MVNC", n = 40, M = M, Sigma = Sigma, Psi = Psi,
+  cens = .15, Ind = 3
 )
-
-fit_cens <- mv_fit(
-  "MVNC", X = sim$X.cens, cc = sim$cc, LS = sim$LS
+fit_c <- mv_fit(
+  "MVNC", X = sim$X.cens, cc = sim$cc, LS = sim$LS,
+  precision = 1e-6, max_iter = 500
 )
+fit_c$converged
 ```
 
-## Main functions
+`Ind = 1` generates intervals, `2` missing entries, and `3` both. For your
+own data, encode each entry as follows:
 
-| Task | Functions | Description |
-|:-----|:----------|:------------|
-| Simulation | `mv_random()` | Generate complete or censored matrix-valued samples. |
-| Estimation | `mv_fit()` | Estimate supported models using likelihood-based EM-type procedures. |
-| Monte Carlo | `mv_monte_carlo()` | Run reproducible generate-and-fit studies and summarize estimation performance. |
-| Densities | `dmvsn()`, `dmvst()`, `dmvrsn()`, `dmvren()` | Evaluate distribution densities; the first two are vector-based kernels. |
-| Log-likelihoods | `loglik_mvn()`, `loglik_mvnc()`, `loglik_mvsn()`, `loglik_mvsnc()`, `loglik_mvst()`, `loglik_mvrsn()`, `loglik_mvren()` | Evaluate likelihoods at supplied parameters. |
-| Moments | `mvrsn_mean()`, `mvrsn_covariances()`, `mvren_mean()`, `mvren_covariances()` | Obtain theoretical mean and covariance summaries. |
-| Reference parameters | `mvrsn_article_parameters()`, `mvren_article_parameters()` | Retrieve predefined simulation configurations. |
-| Data preparation | `prepare_beijing_mvren()`, `prepare_dj_data()` | Construct matrix-valued datasets for analysis. |
+| Entry | `X` | `cc` | `LS` |
+|:------|:----|:----:|:-----|
+| Observed | Measured value | `0` | Unused; supply a nonmissing placeholder |
+| Interval-censored | Lower limit | `1` | Upper limit |
+| Missing | `-Inf` | `1` | `Inf` |
 
-The shared notation uses `M` for location, `A` for skewness or row-specific latent effects, `Sigma` for the row covariance/scale matrix, and `Psi` for the column covariance/scale matrix. The applicable arguments and returned objects vary by model; consult `?mv_random`, `?mv_fit`, and `?mv_monte_carlo` for details.
+Use an infinite endpoint for one-sided censoring. Do not represent missing
+entries with `NA`. Passing censoring arrays to a complete-data model does
+not enable censored fitting. See `?mv_fit` for the full input contract.
 
-## Supported models
-
-| Model | Description | Generation | Fitting | Monte Carlo |
-|:------|:------------|:----------:|:-------:|:-----------:|
-| `MVN` | Matrix-Variate Normal | Yes | Yes | Yes |
-| `MVNC` | Censored Matrix-Variate Normal | Yes | Yes | Yes |
-| `MVSN` | Matrix-Variate Skew-Normal | Yes | Yes | Yes |
-| `MVSNC` | Censored Matrix-Variate Skew-Normal | Yes | Yes | Yes |
-| `MVST` | Matrix-Variate Skew-t | Yes | Yes | Yes |
-| `MVRSN` | Matrix-Variate Row Skew-Normal | Yes | Yes | Yes |
-| `MVREN` | Matrix-Variate Row Exponential-Normal | Yes | Yes | Yes |
-| `MVNIG` | Matrix-Variate Normal-Inverse Gaussian | Yes | No | No |
-| `MVVG` | Matrix-Variate Variance-Gamma | Yes | No | No |
-
-`MVNIG` and `MVVG` are **generation-only** models; they are not supported by `mv_fit()` or `mv_monte_carlo()`.
-
-## Data generation and fitting
-
-For complete-data models, `mv_random()` usually returns a `p x q x n` array. For `MVNC` and `MVSNC`, it returns a list that includes `X.cens`, `cc`, and `LS`. The `Ind` argument specifies the incomplete-data mechanism:
-
-| `Ind` | Mechanism |
-|:----:|:----------|
-| `1` | Interval censoring |
-| `2` | Missing values |
-| `3` | A mixture of censoring and missingness |
-
-For `MVRSN` and `MVREN`, `return_latent = TRUE` can additionally expose generated latent variables.
-
-`mv_fit()` dispatches to the appropriate model-specific estimation routine. Common controls include `precision` (convergence tolerance) and `max_iter` (iteration limit). Certain models also allow user-supplied starting matrices and numerical controls. The returned fit object is model-specific and may contain estimated parameters, a likelihood path, convergence information, BIC, and diagnostics. Check convergence before interpreting estimates; a small iteration limit used for a demonstration is not sufficient evidence of convergence.
-
-## MVREN and MVRSN
-
-The row-specific models introduce independent latent effects for different matrix rows. In the MVREN formulation,
-
-```text
-X = M + diag(W) A + V,
-```
-
-where the entries of `W` are independent exponential random variables and `V` has a matrix-normal distribution with row scale `Sigma` and column scale `Psi`. MVRSN instead uses independent half-normal row effects.
-
-The high-level MVREN generation and fitting interfaces use **unit exponential rates** for identifiability (`lambda_i = 1`). Lower-level MVREN density, likelihood, and moment functions accept optional non-unit rates to evaluate explicitly supplied parameterizations. For numerical handling of the MVREN `Q` matrix, `q_policy` supports `"warn"`, `"strict"`, and `"regularize"`; see `?dmvren`.
-
-The functions `mvren_mean()`, `mvren_covariances()`, `mvrsn_mean()`, and `mvrsn_covariances()` calculate theoretical summaries rather than estimates. Reference configurations are available through `mvren_article_parameters()` and `mvrsn_article_parameters()`.
-
-## Monte Carlo studies
-
-`mv_monte_carlo()` generates datasets from specified parameters, fits a model to each replication, and records performance summaries. Independent replications can run in parallel; iterations within an individual EM-type fit remain sequential. A fixed seed provides reproducible random streams across worker counts.
+## Run a Monte Carlo study
 
 ```r
 truth <- list(M = M, Sigma = Sigma, Psi = Psi)
-
 study <- mv_monte_carlo(
-  model = "MVN",
-  sample_sizes = c(50, 100),
-  replications = 10,
-  truth = truth,
-  workers = 1,
-  seed = 123
+  "MVN", sample_sizes = c(20, 40), replications = 3,
+  truth = truth, workers = 1, max_iter = 100, seed = 123
 )
-
 study$summary
+study$results[c("n", "replication", "converged", "error")]
 ```
 
-The output includes replication-level `results`, an aggregated `summary`, and the generating parameters. Available measures depend on the model and may include parameter errors, log-likelihood, BIC, iteration counts, convergence indicators, and numerical diagnostics. The summaries are descriptive measures of simulation performance.
+This small study illustrates the interface. Choose replication counts and
+iteration limits appropriate to your analysis. The returned list contains
+per-replication `results`, a grouped `summary`, and `truth`. Inspect failures
+and convergence alongside parameter errors: summary medians can include
+estimates from nonconverged fits.
 
-## Example datasets
+A fixed seed and task ordering give reproducible random streams across
+worker counts. `workers` controls parallel replications on the local machine;
+`1` runs sequentially. See `?mv_monte_carlo` for error definitions and summaries.
 
-### Beijing Multi-Site Air Quality
+## Interpret a fit
 
-`prepare_beijing_mvren()` downloads hourly observations from the UCI repository and forms `3 x 4` matrices: rows are PM2.5, NO2, and O3; columns are four six-hour periods. A period mean requires at least four observed hourly measurements, and a station-day is retained only when all 12 matrix entries are available. Standardization is performed separately for each pollutant across retained observations.
+Check `converged`, iteration counts, and likelihood diagnostics before using
+estimates. Reaching `max_iter` does not establish convergence, and meeting a
+stopping rule does not establish a global maximum or validate assumptions.
 
-```r
-beijing <- prepare_beijing_mvren(output_dir = "~/Beijing")
-X_beijing <- beijing$X_std
+Returned diagnostics vary by model. For MVHSN, also inspect `stationary`,
+`termination_reason`, and `final_e_step_resolved`. The model uses numerical
+truncated moments and normal probabilities, whose cost grows with matrix
+size. Detailed field descriptions are in `?mv_fit`.
 
-dim(X_beijing)
-head(beijing$obs_info)
-```
+## Data and further documentation
 
-The function returns original and standardized arrays together with supporting tables, and saves processed `.rds` and `.RData` files. Its first download requires an internet connection. It **prepares** observations but does not fit a model.
+| Data preparation function | Source and observation shape |
+|:--------------------------|:-----------------------------|
+| `prepare_climate_data()` | Bundled NASA POWER snapshot; 612 daily `4 × 4` matrices. |
+| `prepare_beijing_mvren()` | Downloads UCI Beijing air-quality data; `3 × 4` matrices per station-day. |
 
-### Quarterly Dow-Jones dividends and divisor, 1920-1934
+These functions save processed files to `output_dir`. See their help pages
+for transformations, standardization, file overwriting, and data provenance.
+Time-ordered observations may be dependent; assess that before assuming
+independent matrices. When using the climate data, acknowledge NASA POWER
+following its [referencing guide](https://power.larc.nasa.gov/docs/referencing/).
 
-`prepare_dj_data()` uses the embedded historical quarterly values; no download is required. It organizes the series as 15 annual `4 x 2` matrices (quarters by dividends/divisor), stacked into a `4 x 2 x 15` array. By default, the two variables are standardized separately using all quarters and years.
-
-```r
-dj <- prepare_dj_data(output_dir = "~/DowJones")
-
-X_dj <- dj$X_std
-dim(X_dj)
-dj$dj_data[["1920"]]
-
-# Original, unstandardized data
-X_original <- dj$X_raw
-```
-
-As documented in the supplied manual, the function returns `X_raw`, `X_std`, and a named annual-matrix list `dj_data`. It saves `dow_jones_1920_1934_processed.rds` in `output_dir`; use `readRDS()` to reload it.
-
-## Documentation
-
-Use R's built-in help pages for full arguments, model-specific options, and return-value details:
+The package also exposes density, log-likelihood, theoretical-moment, and
+reference-parameter functions. Start with the help index:
 
 ```r
 help(package = "MVCens")
 ?mv_random
 ?mv_fit
 ?mv_monte_carlo
-?prepare_beijing_mvren
-?prepare_dj_data
 ```
+
+The [PDF manual](MVCens_Manual.pdf) contains the public function reference.
+Its roxygen2 sources are in [R/](R/); generated help pages are in [man/](man/).
 
 ## License
 
-This package is distributed under the MIT License. See `LICENSE` for details.
+MIT. See [LICENSE](LICENSE).

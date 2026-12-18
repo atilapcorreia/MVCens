@@ -628,14 +628,10 @@ mvren_initial_values <- function(X,
 # Theoretical moments
 # ---------------------------------------------------------------------------
 
-#' Compute the mean matrix of an MVREN distribution
+#' Mean matrix of the MVREN distribution
 #'
-#' Computes the mean matrix of a matrix-variate row exponential-normal
-#' distribution from its location matrix, latent-effect matrix, and
-#' row-specific exponential rate parameters. In this model, independent
-#' exponential latent variables produce row-specific mean shifts through
-#' `X = M + W A + V`, where `W` is diagonal and `V` is matrix-normal noise.
-#'
+#' Return `M + diag(1 / lambda) %*% A`, the marginal mean under
+#' independent exponential row effects. Unit rates are used by default.
 #' @param M A numeric `p` by `q` location matrix.
 #' @param A A numeric `p` by `q` latent-effect matrix.
 #' @param lambda An optional numeric vector of length `p` containing finite,
@@ -646,10 +642,6 @@ mvren_initial_values <- function(X,
 #'
 #' @return A numeric `p` by `q` matrix containing the mean of the MVREN
 #'   distribution.
-#' @details For the identified model used by `mv_random()` and `mv_fit()`, use
-#'   the default unit-rate vector. The optional argument is retained here to
-#'   evaluate moments for an explicitly supplied general parameterization.
-#'
 #' @examples
 #' M <- matrix(0, 3, 4)
 #' A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
@@ -669,16 +661,11 @@ mvren_mean <- function(M, A, lambda = NULL) {
   lambda <- mvren_validate_lambda(lambda, p)
   M + diag(1 / lambda, p, p) %*% A
 }
-#' Compute row and column covariance summaries of an MVREN distribution
+#' Row and column second moments of the MVREN distribution
 #'
-#' Computes the row and column covariance summaries associated with a
-#' matrix-variate row exponential-normal distribution from its latent-effect
-#' matrix, row and column covariance matrices, and row-specific exponential
-#' rate parameters. These summaries combine the separable matrix-normal
-#' covariance contribution with the variability induced by independent
-#' exponential row effects. They describe row-wise and column-wise second
-#' moments of the matrix-valued observation, not a fitted model.
-#'
+#' Compute centered row and column second moments, including the Gaussian
+#' noise and exponential row effects. These are unnormalized matrix summaries,
+#' not the covariance of the vectorized observation.
 #' @param M A numeric `p` by `q` location matrix. The covariance summaries do
 #'   not depend on `M`; it is used to establish and validate the model
 #'   dimensions.
@@ -705,11 +692,6 @@ mvren_mean <- function(M, A, lambda = NULL) {
 #'   (\mathbf{X}-\mathbb{E}(\mathbf{X}))
 #'   \right]}.}
 #' }
-#' @details For the identified model used by `mv_random()` and `mv_fit()`, use
-#'   the default unit-rate vector. The optional argument is retained here to
-#'   evaluate covariance summaries for an explicitly supplied general
-#'   parameterization.
-#'
 #' @examples
 #' M <- matrix(0, 3, 4)
 #' A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
@@ -748,10 +730,6 @@ mvren_covariances <- function(M, A, Sigma, Psi, lambda = NULL) {
 #' row-specific exponential variables, so each row can have its own asymmetric
 #' mean-shift magnitude while the Gaussian component keeps separable row and
 #' column covariance.
-#' The MVREN model extends the matrix-variate normal distribution by
-#' introducing independent, nonnegative row-specific latent effects, allowing
-#' different rows of the observation matrix to exhibit distinct directions
-#' and degrees of asymmetry.
 #'
 #' @param X A numeric `p` by `q` observation matrix.
 #' @param M A numeric `p` by `q` location matrix.
@@ -779,8 +757,10 @@ mvren_covariances <- function(M, A, Sigma, Psi, lambda = NULL) {
 #'   When `log = TRUE`, the corresponding log-density is returned.
 #' @details The identified MVREN model used by `mv_random()` and `mv_fit()`
 #'   fixes every `lambda_i` to one. This lower-level density evaluator retains
-#'   the optional rate vector so that a supplied general parameterization can
-#'   be evaluated explicitly.
+#'   the optional rate vector for explicit parameter evaluation. This function
+#'   accepts one complete matrix; [loglik_mvren()] accepts a sample array.
+#'   Covariance components describe the Gaussian noise; marginal second
+#'   moments are provided by [mvren_covariances()].
 #'
 #' @examples
 #' X <- matrix(seq(-0.2, 0.9, length.out = 12), 3, 4)
@@ -790,7 +770,6 @@ mvren_covariances <- function(M, A, Sigma, Psi, lambda = NULL) {
 #'   X = X, M = M, A = A,
 #'   Sigma = diag(3), Psi = diag(4)
 #' )
-#' @family MVCens density functions
 #' @family MVCens MVREN functions
 #' @export
 dmvren <- function(X,
@@ -840,51 +819,32 @@ dmvren <- function(X,
 
   if (isTRUE(log)) log_density else exp(log_density)
 }
-#' Observed-data log-likelihood of the MVREN distribution
+#' Total log-likelihood for the matrix-variate row exponential-normal model
 #'
-#' Evaluates the observed-data log-likelihood of a sample from the
-#' matrix-variate row exponential-normal (MVREN) distribution by summing the
-#' individual log-density contributions of the matrix-valued observations.
-#' Each slice `X_array[, , i]` is evaluated by [dmvren()] under the
-#' row-specific exponential latent-effect representation.
+#' Evaluate supplied parameters by summing contributions from the X_array sample.
+#' This function does not estimate parameters; use [mv_fit()] for estimation.
 #'
-#' @param X_array A numeric three-dimensional array with dimensions `p` by
-#'   `q` by `n`, containing `n` matrix-valued observations.
-#' @param M A numeric `p` by `q` location matrix.
-#' @param A A numeric `p` by `q` row-specific latent-effect matrix.
-#' @param Sigma A symmetric positive-definite `p` by `p` row covariance
-#'   matrix.
-#' @param Psi A symmetric positive-definite `q` by `q` column covariance
-#'   matrix.
-#' @param lambda An optional numeric vector of length `p` containing finite,
-#'   strictly positive exponential rate parameters. When `NULL`, a vector of
-#'   ones is used. The high-level MVREN API fixes this vector to ones; non-unit
-#'   values here are supported only to evaluate a supplied general
-#'   parameterization.
-#' @param eig_floor A positive numeric scalar specifying the minimum numerical
-#'   eigenvalue allowed for the matrix `Q` used in each density evaluation.
-#'   The default is `1e-10`.
-#' @param q_policy A character string specifying how to handle a matrix `Q`
-#'   whose smallest eigenvalue is below `eig_floor`. Available options are
-#'   `"warn"`, `"strict"`, and `"regularize"`; see [dmvren()] for details.
+#' @param X_array Numeric `p` by `q` by `n` array. Contains complete, finite observations.
+#' @param M Finite numeric `p` by `q` location matrix.
+#' @param Sigma,Psi Symmetric positive-definite `p` by `p` and `q` by `q`
+#'   Gaussian covariance matrices, respectively.
+#' @param A Finite numeric `p` by `q` latent-effect matrix.
+#' @inheritParams dmvren
 #'
-#' @return A numeric scalar containing the observed-data log-likelihood of the
-#'   supplied sample.
-#' @details The identified MVREN model used by `mv_fit()` fixes every
-#'   `lambda_i` to one. This lower-level evaluator retains the optional rate
-#'   vector for explicit likelihood calculations under a supplied general
-#'   parameterization.
+#' @return Numeric scalar: the total log-likelihood, not the average.
+#'
+#' @details `lambda = NULL` uses unit rates, matching [mv_fit()]. Non-unit
+#'   rates are supported here only to evaluate an explicit parameterization.
 #'
 #' @examples
-#' x <- array(seq(-0.2, 2.1, length.out = 24), dim = c(3, 4, 2))
-#' M <- matrix(0, 3, 4)
-#' A <- matrix(seq(0.1, 1.2, length.out = 12), 3, 4)
+#' x <- array(seq(-.2, 1, length.out = 12), c(2, 2, 3))
+#' M <- matrix(0, 2, 2)
+#' A <- matrix(.2, 2, 2)
 #' loglik_mvren(
-#'   x, M = M, A = A,
-#'   Sigma = diag(3), Psi = diag(4)
+#'   X_array = x, M = M, A = A, 
+#'   Sigma = diag(2), Psi = diag(2)
 #' )
-#' @family MVCens likelihood functions
-#' @family MVCens MVREN functions
+#' @seealso [mv_fit()], [dmvren()]
 #' @export
 loglik_mvren <- function(X_array,
                          M,
@@ -1055,6 +1015,7 @@ mvren_expected_crossproducts <- function(Y,
 #' than an exact unregularized ECM iteration.
 #'
 #' @keywords internal
+#' @noRd
 mvren_ecm <- function(X,
                       max_iter = 200,
                       precision = 1e-6,
@@ -1391,7 +1352,7 @@ mvren_ecm <- function(X,
 
 #' Print an MVREN ECM fit
 #'
-#' S3 print method for objects returned by [mvren_ecm()]. Objects produced by
+#' S3 print method for objects returned by [mv_fit()]. Objects produced by
 #' `mvren_ecm()` have class `"MVREN.ECM"`, and this method is registered for
 #' that class.
 #'
@@ -1430,8 +1391,8 @@ print.MVREN.ECM <- function(x, digits = 8L, ...) {
 #'   is applied to \code{Sigma} so that the Kronecker-product covariance
 #'   structure remains unchanged. The default is \code{TRUE}.
 #'
-#' @return A list containing the matrices \code{M}, \code{A}, \code{Sigma},
-#'   and \code{Psi}, together with the exponential-rate vector \code{lambda}.
+#' @return A list with `M` and `A` (`3` by `4`), `Sigma` (`3` by `3`),
+#'   `Psi` (`4` by `4`), and unit-rate `lambda` (length `3`).
 #' @details The returned parameter set uses the identified MVREN convention
 #'   `lambda_i = 1` for every row. The `normalize_Psi` option concerns only the
 #'   separate row/column covariance scale constraint; rows of `A` are not

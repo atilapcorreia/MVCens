@@ -2,7 +2,7 @@
 % Please edit documentation in R/model_mvren.R
 \name{mvren_mean}
 \alias{mvren_mean}
-\title{Compute the mean matrix of an MVREN distribution}
+\title{Mean matrix of the MVREN distribution}
 \usage{
 mvren_mean(M, A, lambda = NULL)
 }
@@ -22,16 +22,8 @@ A numeric \code{p} by \code{q} matrix containing the mean of the MVREN
 distribution.
 }
 \description{
-Computes the mean matrix of a matrix-variate row exponential-normal
-distribution from its location matrix, latent-effect matrix, and
-row-specific exponential rate parameters. In this model, independent
-exponential latent variables produce row-specific mean shifts through
-\verb{X = M + W A + V}, where \code{W} is diagonal and \code{V} is matrix-normal noise.
-}
-\details{
-For the identified model used by \code{mv_random()} and \code{mv_fit()}, use
-the default unit-rate vector. The optional argument is retained here to
-evaluate moments for an explicitly supplied general parameterization.
+Return \code{M + diag(1 / lambda) \%*\% A}, the marginal mean under
+independent exponential row effects. Unit rates are used by default.
 }
 \examples{
 M <- matrix(0, 3, 4)
@@ -41,7 +33,6 @@ mvren_mean(M, A)
 \seealso{
 Other MVCens MVREN functions:
 \code{\link[=dmvren]{dmvren()}},
-\code{\link[=loglik_mvren]{loglik_mvren()}},
 \code{\link[=mvren_article_parameters]{mvren_article_parameters()}},
 \code{\link[=mvren_covariances]{mvren_covariances()}}
 }
